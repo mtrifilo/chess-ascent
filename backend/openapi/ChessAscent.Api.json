@@ -860,6 +860,7 @@
           "moves",
           "legalMoves",
           "promotions",
+          "legalMovesWithNotation",
           "hintCount",
           "lastActivityAt"
         ],
@@ -935,6 +936,13 @@
               "$ref": "#/components/schemas/PromotionResponse"
             },
             "description": "The moves in LegalMoves that promote a pawn, each with\nthe pieces it may become. Such a move is sent with the piece's letter.\nEmpty when there are none, and once the game is over."
+          },
+          "legalMovesWithNotation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegalMoveResponse"
+            },
+            "description": "Every legal move of the side to move, in UCI form with its standard\nalgebraic notation, ordered by the UCI text, so that a move typed in\neither notation can be matched against it. Each piece a pawn may promote\nto is a move of its own, such as `e7e8q` as `e8=Q` and\n`e7e8n` as `e8=N`. Empty once the game is over."
           },
           "hintCount": {
             "type": "integer",
@@ -1103,6 +1111,24 @@
             }
           }
         }
+      },
+      "LegalMoveResponse": {
+        "required": [
+          "uci",
+          "san"
+        ],
+        "type": "object",
+        "properties": {
+          "uci": {
+            "type": "string",
+            "description": "The move in UCI coordinate form, as a move request sends it, such as\n`g1f3`, `e1g1` for castling, or `e7e8q`."
+          },
+          "san": {
+            "type": "string",
+            "description": "The same move in standard algebraic notation, as the list of moves\nplayed will show it, check or mate mark included, such as `Nf3`,\n`O-O`, `Nbd2` or `e8=Q+`."
+          }
+        },
+        "description": "A move the side to move may play, in both notations."
       },
       "MoveResponse": {
         "required": [

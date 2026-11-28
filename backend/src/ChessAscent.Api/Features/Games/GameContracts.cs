@@ -110,6 +110,13 @@ public sealed record HintResponse(string From, string To);
 /// the pieces it may become. Such a move is sent with the piece's letter.
 /// Empty when there are none, and once the game is over.
 /// </param>
+/// <param name="LegalMovesWithNotation">
+/// Every legal move of the side to move, in UCI form with its standard
+/// algebraic notation, ordered by the UCI text, so that a move typed in
+/// either notation can be matched against it. Each piece a pawn may promote
+/// to is a move of its own, such as <c>e7e8q</c> as <c>e8=Q</c> and
+/// <c>e7e8n</c> as <c>e8=N</c>. Empty once the game is over.
+/// </param>
 /// <param name="HintCount">
 /// The number of positions in which the player was given a hint. Asking
 /// again in the same position does not add to it. Above 0, the game is one
@@ -131,8 +138,21 @@ public sealed record GameResponse(
     IReadOnlyList<MoveResponse> Moves,
     IReadOnlyDictionary<string, IReadOnlyList<string>> LegalMoves,
     IReadOnlyList<PromotionResponse> Promotions,
+    IReadOnlyList<LegalMoveResponse> LegalMovesWithNotation,
     int HintCount,
     DateTimeOffset LastActivityAt);
+
+/// <summary>A move the side to move may play, in both notations.</summary>
+/// <param name="Uci">
+/// The move in UCI coordinate form, as a move request sends it, such as
+/// <c>g1f3</c>, <c>e1g1</c> for castling, or <c>e7e8q</c>.
+/// </param>
+/// <param name="San">
+/// The same move in standard algebraic notation, as the list of moves
+/// played will show it, check or mate mark included, such as <c>Nf3</c>,
+/// <c>O-O</c>, <c>Nbd2</c> or <c>e8=Q+</c>.
+/// </param>
+public sealed record LegalMoveResponse(string Uci, string San);
 
 /// <summary>Who plays the side the player does not.</summary>
 /// <param name="Kind">The kind of opponent.</param>

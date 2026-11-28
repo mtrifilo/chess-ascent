@@ -46,7 +46,37 @@ public sealed class GameEndpointsTests(ApiFactory factory, PostgresFixture postg
         created.LegalMoves["g1"].Should().Equal("f3", "h3");
         created.LegalMoves.Values.Sum(squares => squares.Count).Should().Be(20);
         created.Promotions.Should().BeEmpty();
+        created.LegalMovesWithNotation.Should().HaveCount(20);
+        created.LegalMovesWithNotation.Should().Contain(
+            [new LegalMoveResponse("e2e4", "e4"), new LegalMoveResponse("g1f3", "Nf3")]);
         (await client.ReadGameAsync(created.Id)).Should().BeEquivalentTo(created, InStrictOrder);
+    }
+
+    // After 1. e4 e5 2. Nf3 d6 3. d4 Nf6, the bishop on f1 gives check from
+    // b5, and both knights can reach d2. The list holds every move the board
+    // lists, each once, in UCI order, with the notation the move list will
+    // show once it is played.
+    [Fact]
+    public async Task EachLegalMoveIsListedWithItsNotationChecksAndDisambiguationIncluded()
+    {
+        using var client = await SignedInClientAsync();
+        var game = await client.CreateGameAsync();
+
+        var position = await client.PlayAsync(game.Id, "e2e4", "e7e5", "g1f3", "d7d6", "d2d4", "g8f6");
+        var check = await client.PlayAsync(game.Id, "f1b5");
+
+        var listed = position.LegalMovesWithNotation;
+        listed.Select(move => move.Uci).Should().BeInAscendingOrder(StringComparer.Ordinal).And.OnlyHaveUniqueItems();
+        listed.Select(move => move.Uci).Should().BeEquivalentTo(
+            position.LegalMoves.SelectMany(entry => entry.Value.Select(to => entry.Key + to)));
+        listed.Should().Contain(
+            [
+                new LegalMoveResponse("f1b5", "Bb5+"),
+                new LegalMoveResponse("b1d2", "Nbd2"),
+                new LegalMoveResponse("f3d2", "Nfd2"),
+                new LegalMoveResponse("d4e5", "dxe5"),
+            ]);
+        check.Moves.Notation().Last().Should().Be((7, "f1b5", "Bb5+"));
     }
 
     // The wire format itself, which the front end's generated types describe:
@@ -62,7 +92,7 @@ public sealed class GameEndpointsTests(ApiFactory factory, PostgresFixture postg
 
         body.Select(property => property.Key).Should().Equal(
             "id", "playerSide", "opponent", "fen", "sideToMove", "status", "result", "endReason",
-            "moves", "legalMoves", "promotions", "hintCount", "lastActivityAt");
+            "moves", "legalMoves", "promotions", "legalMovesWithNotation", "hintCount", "lastActivityAt");
         body["id"]!.GetValue<string>().Should().Be(game.Id.ToString());
         body["playerSide"]!.GetValue<string>().Should().Be("black");
         body["opponent"]!.ToJsonString().Should().Be("""{"kind":"none","strength":null}""");
@@ -73,6 +103,7 @@ public sealed class GameEndpointsTests(ApiFactory factory, PostgresFixture postg
         body["moves"]!.ToJsonString().Should().Be(
             """[{"halfMoveNumber":1,"uci":"e2e4","san":"e4","fen":"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1"}]""");
         body["legalMoves"]!["g8"]!.ToJsonString().Should().Be("""["f6","h6"]""");
+        body["legalMovesWithNotation"]![0]!.ToJsonString().Should().Be("""{"uci":"a7a5","san":"a5"}""");
         body["hintCount"]!.ToJsonString().Should().Be("0");
     }
 
@@ -96,6 +127,7 @@ public sealed class GameEndpointsTests(ApiFactory factory, PostgresFixture postg
             (4, "d8h4", "Qh4#"));
         mated.LegalMoves.Should().BeEmpty();
         mated.Promotions.Should().BeEmpty();
+        mated.LegalMovesWithNotation.Should().BeEmpty();
         (await client.ReadGameAsync(game.Id)).Should().BeEquivalentTo(mated, InStrictOrder);
     }
 
@@ -223,6 +255,15 @@ public sealed class GameEndpointsTests(ApiFactory factory, PostgresFixture postg
         beforePromotion.Promotions.Should().BeEquivalentTo(
             [new PromotionResponse("b7", "a8", everyPiece), new PromotionResponse("b7", "b8", everyPiece)],
             options => options.WithStrictOrdering());
+        beforePromotion.LegalMovesWithNotation.Where(move => move.Uci.StartsWith("b7", StringComparison.Ordinal)).Should().Equal(
+            new LegalMoveResponse("b7a8b", "bxa8=B"),
+            new LegalMoveResponse("b7a8n", "bxa8=N"),
+            new LegalMoveResponse("b7a8q", "bxa8=Q"),
+            new LegalMoveResponse("b7a8r", "bxa8=R"),
+            new LegalMoveResponse("b7b8b", "b8=B"),
+            new LegalMoveResponse("b7b8n", "b8=N"),
+            new LegalMoveResponse("b7b8q", "b8=Q"),
+            new LegalMoveResponse("b7b8r", "b8=R"));
         withoutPiece.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         promoted.Moves.Notation().Last().Should().Be((9, "b7a8n", "bxa8=N"));
         promoted.Promotions.Should().BeEmpty();
