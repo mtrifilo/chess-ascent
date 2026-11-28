@@ -121,6 +121,21 @@ describe('matchTypedMove', () => {
     expect(matchTypedMove('BXA8=Q', [{ uci: 'b7a8q', san: 'bxa8=Q' }])).toEqual(
       played('b7a8q')
     )
+    // Listed exactly as a bishop's move, it is still the move from b1 too.
+    expect(
+      matchTypedMove('B1c3', [
+        { uci: 'e1c3', san: 'B1c3' },
+        { uci: 'e5c3', san: 'B5c3' },
+        { uci: 'b1c3', san: 'Nc3' },
+      ])
+    ).toEqual({ kind: 'ambiguous' })
+    // A bishop's capture in capitals is the bishop's, however many can make it.
+    const twoBishops: NotatedMove[] = [
+      { uci: 'b4c3', san: 'Bbxc3' },
+      { uci: 'd2c3', san: 'Bdxc3' },
+    ]
+    expect(matchTypedMove('BXc3', twoBishops)).toEqual({ kind: 'ambiguous' })
+    expect(matchTypedMove('BDXC3', twoBishops)).toEqual(played('d2c3'))
     // A capture mark makes it the bishop's alone.
     expect(matchTypedMove('B2xc3', PAWN_OR_BISHOP)).toEqual(played('d2c3'))
     expect(matchTypedMove('B2xc3', [{ uci: 'd2c3', san: 'Bxc3' }])).toEqual(

@@ -33,9 +33,10 @@ const UCI_PATTERN = /^[a-h][1-8][a-h][1-8][qrbn]?$/i
 // both the move from b1 in UCI form and a bishop's from the first rank. Case
 // never turns a bishop into a pawn or back, as B and b are the only letters
 // whose case can change the move: a capital B is a bishop ("Bxc3", "BXC3",
-// "B2xc3"), unless only a rank follows it, as in a b-pawn's move ("B4"); a
-// small b before a rank or a capture mark is the b-file ("b4", "bxc3"). A
-// move in UCI form names only squares, so its case never matters.
+// "B2xc3"), unless only a rank follows it or the move promotes, as in a
+// b-pawn's move ("B4", "B8=Q", "BXA8=Q"); a small b before a rank or a
+// capture mark is the b-file ("b4", "bxc3"). A move in UCI form names only
+// squares, so its case never matters.
 export function matchTypedMove(
   typed: string,
   moves: readonly NotatedMove[]
@@ -45,17 +46,15 @@ export function matchTypedMove(
   )
   if (text === '') return { kind: 'notAMove' }
 
-  const exact = moves.filter(
-    move => move.uci === text || withoutMark(move.san) === text
-  )
-  if (exact.length === 1) return { kind: 'move', uci: exact[0].uci }
-
   const bishop = bishopWritten(text)
   const samePiece = (move: NotatedMove) =>
     bishop === undefined || (pieceOf(move) === 'B') === bishop
   const lower = text.toLowerCase()
-  // Every move the text fits in some reading, each once.
-  const fits = new Set<NotatedMove>()
+  // Every move the text fits in some reading, each once, starting with any
+  // it matches exactly, as listed.
+  const fits = new Set<NotatedMove>(
+    moves.filter(move => move.uci === text || withoutMark(move.san) === text)
+  )
 
   // UCI form, by its squares alone, and notation as listed, held to the
   // piece the first letter names.
@@ -71,7 +70,12 @@ export function matchTypedMove(
   // A piece move, matched by its piece, capture and square, and by as much
   // of its starting square as was written: none (Nd2, ambiguous when both
   // knights can go there), a file or rank (Ngf3), or all of it (Ng1f3).
-  const reading = parseSan(text) ?? parseSan(text, true)
+  // After a capital B, the bishop's reading, which ignoring case would read
+  // as the b-pawn's ("BXc3").
+  const reading =
+    bishop === true
+      ? parseSan(`B${text.slice(1).toLowerCase()}`)
+      : (parseSan(text) ?? parseSan(text, true))
   if (reading && !reading.castling && reading.piece) {
     for (const move of moves) {
       const listed = parseSan(move.san)
