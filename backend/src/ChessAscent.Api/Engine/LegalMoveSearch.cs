@@ -134,18 +134,22 @@ internal static partial class LegalMoveSearch
             return Fault(lease, engineName, role, logger, "(bestmove with no move)");
         }
 
-        // LEARN: A `when` clause on a switch arm is a case guard, like a
-        // Java 21 `case BestMove b when ...`: the arm matches only if the type
-        // pattern matches and the condition holds; otherwise the next arm is
-        // tried. The compiler still checks that the arms cover every case of
-        // the union, counting the unguarded BestMove arm.
-        return answer switch
+        return LegalOrFault(answer, lease, game, engineName, role, logger);
+    }
+
+    // LEARN: A `when` clause on a switch arm is a case guard, like a
+    // Java 21 `case BestMove b when ...`: the arm matches only if the type
+    // pattern matches and the condition holds; otherwise the next arm is
+    // tried. The compiler still checks that the arms cover every case of
+    // the union, counting the unguarded BestMove arm.
+    private static LegalMoveResult LegalOrFault(
+        SearchResult answer, EngineLease lease, IChessGame game, string engineName, string role, ILogger logger) =>
+        answer switch
         {
             BestMove { Move: var move } when IsLegal(game, move) => new EngineMove(move),
             BestMove { Move: var move } => Fault(lease, engineName, role, logger, UciText.ForLog(move.Length > LoggedReplyLength ? move[..LoggedReplyLength] + "..." : move)),
             NoLegalMove => Fault(lease, engineName, role, logger, "(no move)"),
         };
-    }
 
     private static bool IsLegal(IChessGame game, string move) =>
         game.LegalMoves().Any(legal => legal.Uci == move);
