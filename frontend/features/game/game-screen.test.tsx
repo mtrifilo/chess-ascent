@@ -2460,6 +2460,30 @@ describe('GameScreen: playing without a pointer', () => {
       await waitFor(() => expect(announced()).toBe('White: pawn to e4.'))
     })
 
+    it('that first move once, though the page is hidden and shown again', async () => {
+      answer({
+        [GAME_PATH]: ok({
+          ...AFTER_E4,
+          playerSide: 'black',
+          opponent: MAIA_800,
+        }),
+      })
+      const screenIn = (mode: 'visible' | 'hidden') => (
+        <Activity mode={mode}>
+          <GameScreen id={GAME_ID} />
+        </Activity>
+      )
+      const { rerender } = renderWithQueries(screenIn('visible'))
+      await waitFor(() => expect(announced()).toBe('White: pawn to e4.'))
+      const told = region().firstElementChild
+
+      rerender(screenIn('hidden'))
+      rerender(screenIn('visible'))
+      await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+
+      expect(region().firstElementChild).toBe(told)
+    })
+
     it('no thinking after a move that mates, then the result', async () => {
       const said: string[] = []
       answer({

@@ -42,8 +42,10 @@ type Told = {
 // The player's move is told the moment it is sent, from the notation the
 // API listed for it, together with the computer starting to think, as the
 // board shows the move and the screen the thinking at once; a move that
-// mates, which the notation marks, has no thinking after it. When the API
-// then answers, that move is not told again. Every other move is told when
+// mates, which the notation marks, has no thinking after it. A move that
+// ends the game in a draw carries no such mark, so it is followed by the
+// thinking, as the screen shows it, until the API's answer gives the
+// result. When the API then answers, that move is not told again. Every other move is told when
 // the screen shows it, with the result when it ends the game.
 export function useGameAnnouncements({
   game,
@@ -65,8 +67,10 @@ export function useGameAnnouncements({
   })
 
   // Told just after the region is in the page, as a region does not read
-  // out what it holds when it first appears.
-  const [firstMove] = useState(() =>
+  // out what it holds when it first appears, and then forgotten: Next.js
+  // keeps a page the player leaves and runs its effects again when it shows
+  // it again, which must not tell the move a second time.
+  const [firstMove, setFirstMove] = useState(() =>
     playsComputer(game) &&
     game.playerSide === 'black' &&
     shownMoves.length === 1
@@ -75,9 +79,10 @@ export function useGameAnnouncements({
   )
   useEffect(() => {
     if (!firstMove) return
-    const later = setTimeout(() =>
+    const later = setTimeout(() => {
+      setFirstMove(undefined)
       setTold(current => announce(current, [firstMove]))
-    )
+    })
     return () => clearTimeout(later)
   }, [firstMove])
 

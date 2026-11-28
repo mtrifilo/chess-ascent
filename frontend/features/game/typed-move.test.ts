@@ -80,23 +80,32 @@ describe('matchTypedMove', () => {
     expect(matchTypedMove('o-o', PAWN_OR_BISHOP)).toEqual(played('e1g1'))
   })
 
-  it('tells a pawn capture from a bishop move by case, and calls the move ambiguous without it', () => {
+  it('tells a pawn capture from a bishop move by the case of its first letter', () => {
     expect(matchTypedMove('bxc3', PAWN_OR_BISHOP)).toEqual(played('b2c3'))
     expect(matchTypedMove('Bxc3', PAWN_OR_BISHOP)).toEqual(played('d2c3'))
-    expect(matchTypedMove('BXC3', PAWN_OR_BISHOP)).toEqual({
-      kind: 'ambiguous',
-    })
+    expect(matchTypedMove('BXC3', PAWN_OR_BISHOP)).toEqual(played('d2c3'))
+    expect(matchTypedMove('bXC3', PAWN_OR_BISHOP)).toEqual(played('b2c3'))
   })
 
   it('never lets letter case turn a bishop move into a pawn capture, or back', () => {
     const pawnOnly = PAWN_OR_BISHOP.filter(move => move.uci === 'b2c3')
     const bishopOnly = PAWN_OR_BISHOP.filter(move => move.uci === 'd2c3')
 
-    expect(matchTypedMove('Bxc3', pawnOnly)).toEqual({ kind: 'notLegal' })
-    expect(matchTypedMove('bxc3', bishopOnly)).toEqual({ kind: 'notLegal' })
-    // In capitals, which mean neither, it is the one listed move.
-    expect(matchTypedMove('BXC3', pawnOnly)).toEqual(played('b2c3'))
-    expect(matchTypedMove('BXC3', bishopOnly)).toEqual(played('d2c3'))
+    for (const typed of ['Bxc3', 'BxC3', 'BXC3']) {
+      expect(matchTypedMove(typed, pawnOnly)).toEqual({ kind: 'notLegal' })
+    }
+    for (const typed of ['bxc3', 'bxC3', 'b2xc3', 'b2c3']) {
+      expect(matchTypedMove(typed, bishopOnly)).toEqual({ kind: 'notLegal' })
+    }
+    // With both listed, the pawn's capture written in long form is not
+    // taken for the bishop's.
+    expect(matchTypedMove('b2xc3', PAWN_OR_BISHOP)).toEqual({
+      kind: 'notLegal',
+    })
+    // A small b before a file is not the b-file, so it may be the bishop.
+    expect(matchTypedMove('bc4', [{ uci: 'f1c4', san: 'Bc4' }])).toEqual(
+      played('f1c4')
+    )
   })
 
   it('accepts a piece move written with more of its starting square than it needs', () => {

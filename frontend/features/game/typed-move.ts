@@ -27,9 +27,10 @@ const UCI_PATTERN = /^[a-h][1-8][a-h][1-8][qrbn]?$/i
 // piece move written with more of its starting square than it needs (Ngf3,
 // Ng1f3 for Nf3), and letter case where only one listed move fits once case
 // is ignored. Case never turns a bishop into a pawn or back, as B and b are
-// the only letters whose case changes the move: "Bxc3" is the bishop's move
-// and "bxc3" the pawn's, each refused when it is not listed, and "BXC3",
-// which could be either, is ambiguous when both are listed.
+// the only letters whose case can change the move: a text that starts with
+// a capital B is a bishop's move ("Bxc3", "BXC3"), and one that starts with
+// a small b and then a rank or a capture mark is a move from the b-file
+// ("bxc3", "b4", "b2c3"), each refused when no such move is listed.
 export function matchTypedMove(
   typed: string,
   moves: readonly NotatedMove[]
@@ -44,14 +45,15 @@ export function matchTypedMove(
   )
   if (exact.length === 1) return { kind: 'move', uci: exact[0].uci }
 
-  // The move as its letters were typed, when they spell one.
-  const asTyped = parseSan(text)
+  const bishop = bishopWritten(text)
+  const samePiece = (move: NotatedMove) =>
+    bishop === undefined || (pieceOf(move) === 'B') === bishop
   const lower = text.toLowerCase()
   const anyCase = moves.filter(
     move =>
       (move.uci.toLowerCase() === lower ||
         withoutMark(move.san).toLowerCase() === lower) &&
-      !(asTyped && !asTyped.castling && pieceOf(move) !== asTyped.piece)
+      samePiece(move)
   )
   if (anyCase.length === 1) return { kind: 'move', uci: anyCase[0].uci }
   if (anyCase.length > 1) return { kind: 'ambiguous' }
@@ -59,11 +61,12 @@ export function matchTypedMove(
   // A piece move, matched by its piece, capture and square, and by as much
   // of its starting square as was written: none (Nd2, ambiguous when both
   // knights can go there), a file or rank (Ngf3), or all of it (Ng1f3).
-  const reading = asTyped ?? parseSan(text, true)
+  const reading = parseSan(text) ?? parseSan(text, true)
   if (reading && !reading.castling && reading.piece) {
     const fits = moves.filter(move => {
       const listed = parseSan(move.san)
       return (
+        samePiece(move) &&
         listed !== undefined &&
         !listed.castling &&
         listed.piece === reading.piece &&
@@ -79,6 +82,14 @@ export function matchTypedMove(
   return reading || UCI_PATTERN.test(text)
     ? { kind: 'notLegal' }
     : { kind: 'notAMove' }
+}
+
+// Whether `text` names a bishop (true), a move from the b-file (false), or
+// says nothing either way, from its first letter as typed.
+function bishopWritten(text: string): boolean | undefined {
+  if (text.startsWith('B')) return true
+  if (/^b[1-8x]/i.test(text)) return false
+  return undefined
 }
 
 // The piece letter of a listed move, or undefined for a pawn or castling.
