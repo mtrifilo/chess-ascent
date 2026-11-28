@@ -4,6 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { api } from '@/lib/api'
+import { RequestFailed } from '@/lib/failure-messages'
 import type { components } from '@/types/api'
 
 type GameProgress = components['schemas']['GameProgress']
@@ -30,26 +31,19 @@ export type GameListQuery = ReturnType<typeof useGameList>
 
 // One list, most recent activity first, a page at a time. The query is
 // idle outside a visit. A page the API does not answer with games is a
-// failure, reported by the query cache.
-//
-// A failed page is not tried again. The screen shows nothing for a list that
-// failed, so trying again would only hold back the other list, which waits
-// for this one so as to appear below it, by the seconds TanStack Query's
-// default retries take. The list is read again on the next visit, and when
-// the window regains focus or the browser comes back online.
+// failure, which the screen shows.
 function useGameList(status: GameProgress, visit: number) {
   return useInfiniteQuery({
     queryKey: ['games', status, visit],
     enabled: visit > 0,
     gcTime: 0,
-    retry: false,
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam, signal }) => {
-      const { data, response } = await api.GET('/games', {
+      const { data, error, response } = await api.GET('/games', {
         params: { query: { status, cursor: pageParam ?? undefined } },
         signal,
       })
-      if (!data) throw new Error(`GET /games answered ${response.status}.`)
+      if (!data) throw new RequestFailed('GET /games', response.status, error)
       return data
     },
     getNextPageParam: page => page.nextCursor,

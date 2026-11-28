@@ -9,12 +9,14 @@ import {
   PageNavItemProvider,
   usePageNavItem,
 } from '@/components/layout/page-nav-item'
+import { LOADING_DELAY_MS } from '@/components/loading'
 import { createQueryClient } from '@/lib/query-client'
 import {
   answer,
   calls,
   type Reply,
   renderWithQueries,
+  unreachable,
 } from '@/lib/test-support'
 
 import { MINIMUM_THINKING_MS } from './computer-thinking'
@@ -97,14 +99,6 @@ function playOnBoard(from: string, to: string) {
       NonNullable<ChessBoardProps['onMove']>
     >[0])
   )
-}
-
-// The answer of a server that cannot be reached: fetch fails. The failure is
-// marked handled at once, since the test hands it over before any request.
-function unreachable(): Promise<Reply> {
-  const failure = Promise.reject(new TypeError('Failed to fetch'))
-  failure.catch(() => {})
-  return failure
 }
 
 // The bodies of the requests posted to `path`.
@@ -334,7 +328,6 @@ describe('GameScreen', () => {
     it.each([
       ['refuses it', () => problem(422)],
       ['fails', () => problem(500)],
-      ['has no reply from a computer opponent', () => problem(503)],
       ['cannot be reached', unreachable],
     ])(
       'puts the board back and shows the error when the API %s',
@@ -353,6 +346,23 @@ describe('GameScreen', () => {
         expect(board.props!.fen).toBe(game().fen)
       }
     )
+
+    it('puts the board back and says the computer opponent is not available when the API answers 503', async () => {
+      answer({ [GAME_PATH]: ok(computerGame()), [MOVES_PATH]: problem(503) })
+      await renderGame()
+
+      playOnBoard('e2', 'e4')
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Your move was not sent')
+      expect(alert).toHaveTextContent(
+        'The computer opponent is not available right now. The board shows the position before your move.'
+      )
+      expect(
+        within(alert).getByRole('button', { name: 'Try again' })
+      ).toBeInTheDocument()
+      expect(board.props!.fen).toBe(computerGame().fen)
+    })
 
     it('shows the error when the move fails while Next.js has the page hidden', async () => {
       let settle!: (reply: Reply) => void
@@ -1058,7 +1068,7 @@ describe('GameScreen', () => {
         ['fails', () => problem(500)],
         ['cannot be reached', unreachable],
       ])(
-        'keeps the confirmation open, with no message, when the API %s, and sends it again on Resign',
+        'keeps the confirmation open and says the game was not resigned when the API %s, and sends it again on Resign',
         async (_, reply) => {
           const sent = await openConfirmation(reply())
 
@@ -1073,7 +1083,13 @@ describe('GameScreen', () => {
           await waitFor(() =>
             expect(confirm).not.toHaveAttribute('aria-disabled', 'true')
           )
-          expect(screen.queryByRole('alert')).toBeNull()
+          const alert = screen.getByRole('alert')
+          expect(alert).toHaveTextContent('The game was not resigned')
+          expect(alert).toHaveTextContent(
+            'The server could not be reached. Try again.'
+          )
+          // Its action is the confirmation's own Resign.
+          expect(within(alert).queryByRole('button')).toBeNull()
           expect(confirmation()).toHaveTextContent(QUESTION)
           expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
             'Your move'
@@ -1089,8 +1105,29 @@ describe('GameScreen', () => {
             expect(screen.getByText('You resigned.')).toBeInTheDocument()
           )
           expect(resignations(retried)).toHaveLength(1)
+          expect(screen.queryByRole('alert')).toBeNull()
         }
       )
+
+      it('forgets the failure on Cancel', async () => {
+        await openConfirmation(problem(500))
+        fireEvent.click(
+          within(confirmation()).getByRole('button', { name: 'Resign' })
+        )
+        await screen.findByRole('alert')
+        await waitFor(() =>
+          expect(
+            within(confirmation()).getByRole('button', { name: 'Cancel' })
+          ).not.toHaveAttribute('aria-disabled', 'true')
+        )
+
+        fireEvent.click(
+          within(confirmation()).getByRole('button', { name: 'Cancel' })
+        )
+
+        expect(screen.queryByRole('alert')).toBeNull()
+        expect(screen.queryByRole('group', { name: QUESTION })).toBeNull()
+      })
     })
 
     it('loads the game and shows its result when the API finds it already over', async () => {
@@ -1422,6 +1459,135 @@ describe('GameScreen', () => {
     expect(
       screen.queryByRole('img', { name: 'Chess board' })
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('GameScreen: loading the game', () => {
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const useFakeTimers = () =>
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('shows "Loading…" only once the game has taken longer than 300 ms', async () => {
+    useFakeTimers()
+    let settle!: (reply: Reply) => void
+    answer({ [GAME_PATH]: new Promise<Reply>(resolve => (settle = resolve)) })
+    renderWithQueries(<GameScreen id={GAME_ID} />)
+
+    await pass(LOADING_DELAY_MS - 1)
+    expect(screen.queryByText('Loading…')).toBeNull()
+    await pass(1)
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
+
+    settle(ok(game()))
+    await pass(0)
+    expect(screen.getByRole('img', { name: 'Chess board' })).toBeInTheDocument()
+    expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
+  it('shows nothing first when the game loads sooner', async () => {
+    useFakeTimers()
+    let settle!: (reply: Reply) => void
+    answer({ [GAME_PATH]: new Promise<Reply>(resolve => (settle = resolve)) })
+    renderWithQueries(<GameScreen id={GAME_ID} />)
+
+    await pass(LOADING_DELAY_MS - 1)
+    settle(ok(game()))
+    await pass(LOADING_DELAY_MS)
+
+    expect(screen.getByRole('img', { name: 'Chess board' })).toBeInTheDocument()
+    expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
+  describe('when it fails', () => {
+    // The query cache reports each failure to the console.
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+    })
+    afterEach(() => {
+      vi.mocked(console.error).mockRestore()
+    })
+
+    it.each([
+      ['the API fails', () => problem(500)],
+      ['the API cannot be reached', unreachable],
+    ])(
+      'says the game could not be loaded, at once, when %s',
+      async (_, reply) => {
+        const sent = answer({ [GAME_PATH]: reply() })
+        renderWithQueries(
+          <PageNavItemProvider>
+            <NamedNavItem />
+            <GameScreen id={GAME_ID} />
+          </PageNavItemProvider>
+        )
+
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent('This game could not be loaded')
+        expect(alert).toHaveTextContent(
+          'Check your connection, then try again.'
+        )
+        expect(calls(sent)).toEqual([`GET ${GAME_PATH}`])
+        expect(
+          screen.getByRole('status', { name: 'Highlighted' })
+        ).toHaveTextContent('none')
+        expect(notFound).not.toHaveBeenCalled()
+      }
+    )
+
+    it('reads the game again on "Try again", and shows it', async () => {
+      answer({ [GAME_PATH]: problem(500) })
+      renderWithQueries(<GameScreen id={GAME_ID} />)
+      await screen.findByRole('alert')
+
+      const sent = answer({ [GAME_PATH]: ok(game()) })
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+      await screen.findByRole('img', { name: 'Chess board' })
+      expect(calls(sent)).toEqual([`GET ${GAME_PATH}`])
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('shows "Loading…" while "Try again" reads, by the same rule as a first load', async () => {
+      answer({ [GAME_PATH]: problem(500) })
+      renderWithQueries(<GameScreen id={GAME_ID} />)
+      await screen.findByRole('alert')
+      useFakeTimers()
+
+      answer({ [GAME_PATH]: new Promise<Reply>(() => {}) })
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await pass(0)
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByText('Loading…')).toBeNull()
+      await pass(LOADING_DELAY_MS)
+      expect(screen.getByText('Loading…')).toBeInTheDocument()
+    })
+
+    it('keeps the game it shows when reading it again fails', async () => {
+      answer({ [GAME_PATH]: ok(game()) })
+      const { queryClient } = await renderGame()
+
+      answer({ [GAME_PATH]: problem(500) })
+      await act(() => queryClient.refetchQueries())
+
+      expect(
+        screen.getByRole('img', { name: 'Chess board' })
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('shows nothing for a signed-out visitor, whom the API client sends to sign in', async () => {
+      const sent = answer({ [GAME_PATH]: problem(401) })
+      renderWithQueries(<GameScreen id={GAME_ID} />)
+
+      await waitFor(() => expect(calls(sent)).toHaveLength(1))
+      await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(notFound).not.toHaveBeenCalled()
+    })
   })
 })
 
@@ -1873,27 +2039,56 @@ describe('GameScreen: a hint', () => {
       ['the API refuses the request', () => problem(422)],
       ['the API cannot be reached', unreachable],
     ])(
-      'makes the control ready again, with nothing written, when %s',
+      'says the hint could not be loaded, and makes the control ready again, when %s',
       async (_, reply) => {
         const sent = answer({ [GAME_PATH]: ok(GAME), [HINTS_PATH]: reply() })
         await renderGame()
 
         fireEvent.click(control())
 
-        await waitFor(() => expect(console.error).toHaveBeenCalled())
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent('The hint could not be loaded')
+        expect(alert).toHaveTextContent('Try again in a moment.')
+        // Its action is the Hint button.
+        expect(within(alert).queryByRole('button')).toBeNull()
         expect(control()).not.toHaveAttribute('aria-disabled', 'true')
         expect(sentHints(sent)).toHaveLength(1)
         expect(screen.getByText('White to move · move 2')).toBeInTheDocument()
-        expect(screen.queryByRole('alert')).toBeNull()
         expect(boardMarks()).toEqual(NO_MARKS)
       }
     )
 
-    // The app's query client, made as the app makes it, retries a failed
-    // query three times over seconds, as TanStack Query does by default. A
-    // hint is a mutation and is not retried, so the control is ready again
-    // at once; this holds that, should the hint become a query or the client
-    // be given defaults.
+    it('asks again on the Hint button, and the message goes', async () => {
+      answer({ [GAME_PATH]: ok(GAME), [HINTS_PATH]: problem(503) })
+      await renderGame()
+      fireEvent.click(control())
+      await screen.findByRole('alert')
+
+      const sent = answer({ [GAME_PATH]: ok(GAME), [HINTS_PATH]: ok(HINT) })
+      fireEvent.click(control())
+
+      await screen.findByText(PIECE_TEXT)
+      expect(sentHints(sent)).toHaveLength(1)
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('goes when the player moves', async () => {
+      answer({
+        [GAME_PATH]: ok(GAME),
+        [HINTS_PATH]: problem(503),
+        [MOVES_PATH]: new Promise<Reply>(() => {}),
+      })
+      await renderGame()
+      fireEvent.click(control())
+      await screen.findByRole('alert')
+
+      playOnBoard('g1', 'f3')
+
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    // A hint is not retried, whatever the client, so the control is ready
+    // again at once; this holds that with the client the app makes.
     it("asks once, and is ready again at once, with the app's own query settings", async () => {
       const sent = answer({
         [GAME_PATH]: ok(GAME),

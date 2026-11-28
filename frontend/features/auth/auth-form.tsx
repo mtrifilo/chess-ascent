@@ -8,6 +8,7 @@ import { PageHeading } from '@/components/layout/page-heading'
 import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { failureMessage, type FailureMessage } from '@/lib/failure-messages'
 import { cn } from '@/lib/utils'
 import { RETURN_PATH_PARAM, returnPathFrom } from '@/lib/return-path'
 
@@ -16,20 +17,23 @@ import { useSession, type FieldErrors } from './session'
 // What a sign-in or sign-up form needs from its mutation.
 type CredentialsMutation<Outcome> = {
   data: Outcome | undefined
+  error: unknown
   isPending: boolean
   mutate: (credentials: { email: string; password: string }) => void
   reset: () => void
 }
 
 // Everything around the fields of a sign-in or sign-up form: where to go
-// afterwards, the last answer and its field errors, and the props for the
-// <form> element.
+// afterwards, the last answer and its field errors, the message for a
+// request that failed (`failure`, at `place`), and the props for the <form>
+// element.
 //
 // The form has method="post": if it is submitted before the page's script
 // has loaded, the browser posts the fields to the page instead of putting
 // them, the password included, in the address.
 export function useAuthForm<Outcome extends { kind: string }>(
-  mutation: CredentialsMutation<Outcome>
+  mutation: CredentialsMutation<Outcome>,
+  place: 'sign-in' | 'sign-up'
 ) {
   const { returnTo, passOn } = useReturnPath()
   const leaving = useLeaveWhenSignedIn(returnTo)
@@ -39,6 +43,9 @@ export function useAuthForm<Outcome extends { kind: string }>(
 
   const errors: FieldErrors =
     outcome && 'errors' in outcome ? (outcome.errors as FieldErrors) : {}
+  const failure: FailureMessage | undefined = mutation.error
+    ? failureMessage(place, mutation.error)
+    : undefined
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -54,6 +61,7 @@ export function useAuthForm<Outcome extends { kind: string }>(
     leaving,
     outcome,
     errors,
+    failure,
     passOn,
     formProps: { ref, method: 'post', onSubmit },
   }
@@ -93,15 +101,26 @@ function useLeaveWhenSignedIn(returnTo: string): boolean {
 // looking at, and show its last answer when the visitor came back. So when
 // the form is hidden or removed, its fields are cleared and the answer
 // forgotten: React calls the cleanup a callback ref returns at that moment.
+//
+// The clearing waits until the code running now has finished (a microtask),
+// and happens only if the ref has not been attached to the form again by
+// then. In development, React's Strict Mode detaches each ref and attaches
+// it again at once, as a check, as the page's script takes over the form;
+// clearing then would lose whatever the visitor typed into the page before
+// its script had loaded. A form that is really hidden or removed stays
+// detached, and is cleared.
 function useAuthFormRef(forgetAnswer: () => void) {
   const formRef = useRef<HTMLFormElement | null>(null)
   const ref = useCallback(
     (form: HTMLFormElement | null) => {
       formRef.current = form
       return () => {
-        form?.reset()
-        forgetAnswer()
         formRef.current = null
+        queueMicrotask(() => {
+          if (formRef.current === form) return
+          form?.reset()
+          forgetAnswer()
+        })
       }
     },
     [forgetAnswer]

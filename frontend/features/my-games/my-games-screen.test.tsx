@@ -10,15 +10,16 @@ import {
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { LOADING_DELAY_MS } from '@/components/loading'
+import { createQueryClient } from '@/lib/query-client'
 import {
   answer,
   calls,
   type Reply,
   renderWithQueries,
   type Sent,
+  unreachable,
 } from '@/lib/test-support'
-
-import { createQueryClient } from '@/lib/query-client'
 
 import { dateText } from './game-row-text'
 import { MyGamesScreen } from './my-games-screen'
@@ -294,6 +295,46 @@ describe('MyGamesScreen', () => {
     }
   )
 
+  describe('while the lists are first read', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+    it('shows "Loading…" below the heading once they have taken longer than 300 ms', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      lists({
+        ongoing: ok(page([unfinishedGame()])),
+        finished: new Promise<Reply>(() => {}),
+      })
+      renderWithQueries(<MyGamesScreen />)
+
+      await pass(LOADING_DELAY_MS - 1)
+      expect(screen.queryByText('Loading…')).toBeNull()
+      await pass(1)
+      expect(screen.getByText('Loading…')).toBeInTheDocument()
+      expect(screen.queryByRole('table')).toBeNull()
+      expect(screen.queryByText('No games yet.')).toBeNull()
+    })
+
+    it('shows nothing first when they answer sooner', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      let settle!: (reply: Reply) => void
+      lists({
+        ongoing: ok(page([])),
+        finished: new Promise<Reply>(resolve => (settle = resolve)),
+      })
+      renderWithQueries(<MyGamesScreen />)
+
+      await pass(LOADING_DELAY_MS - 1)
+      settle(ok(page([])))
+      await pass(LOADING_DELAY_MS)
+
+      expect(screen.getByText('No games yet.')).toBeInTheDocument()
+      expect(screen.queryByText('Loading…')).toBeNull()
+    })
+  })
+
   it('shows nothing below the heading until both lists have answered', async () => {
     let settle!: (reply: Reply) => void
     const sent = lists({
@@ -326,8 +367,8 @@ describe('MyGamesScreen', () => {
         ongoing: problem(500),
         finished: ok(page([finishedGame()])),
       })
-      // The query client the app uses, which tries a failed query again
-      // after a second, not renderWithQueries' client, which never does.
+      // The query client as the app makes it, which decides for the whole
+      // app what is tried again.
       render(
         <QueryClientProvider client={createQueryClient()}>
           <MyGamesScreen />
@@ -341,18 +382,92 @@ describe('MyGamesScreen', () => {
       expect(calls(sent).filter(call => call === ONGOING)).toHaveLength(1)
     })
 
-    it('leaves that list out, shows the other, and reports why', async () => {
-      lists({
-        ongoing: problem(500),
+    it.each([
+      [
+        'unfinished',
+        { ongoing: problem(500), finished: ok(page([finishedGame()])) },
+        'Finished',
+      ],
+      [
+        'finished',
+        { ongoing: ok(page([unfinishedGame()])), finished: unreachable() },
+        'Unfinished',
+      ],
+    ])(
+      'says so in place of the %s list, shows the other, and reports why',
+      async (failed, replies, shown) => {
+        lists(replies)
+        renderWithQueries(<MyGamesScreen />)
+
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent('Your games could not be loaded')
+        expect(alert).toHaveTextContent(
+          'Check your connection, then try again.'
+        )
+        expect(listHeadings()).toEqual([shown])
+        // The message stands where the failed list would be.
+        const shownList = section(shown)
+        const position = alert.compareDocumentPosition(shownList)
+        expect(
+          position &
+            (failed === 'unfinished'
+              ? Node.DOCUMENT_POSITION_FOLLOWING
+              : Node.DOCUMENT_POSITION_PRECEDING)
+        ).toBeTruthy()
+        expect(console.error).toHaveBeenCalled()
+      }
+    )
+
+    it('reads only the failed list again on "Try again", keeping the other', async () => {
+      lists({ ongoing: problem(500), finished: ok(page([finishedGame()])) })
+      renderWithQueries(<MyGamesScreen />)
+      await screen.findByRole('alert')
+
+      const sent = lists({
+        ongoing: ok(page([unfinishedGame()])),
         finished: ok(page([finishedGame()])),
       })
-      renderWithQueries(<MyGamesScreen />)
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-      await screen.findByRole('table', { name: 'Finished' })
-      expect(listHeadings()).toEqual(['Finished'])
-      expect(console.error).toHaveBeenCalledWith(
-        new Error('GET /games answered 500.')
-      )
+      await screen.findByRole('table', { name: 'Unfinished' })
+      expect(listHeadings()).toEqual(['Unfinished', 'Finished'])
+      expect(calls(sent)).toEqual([ONGOING])
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('says so once when both fail, and reads both again on "Try again"', async () => {
+      lists({ ongoing: problem(500), finished: problem(500) })
+      renderWithQueries(<MyGamesScreen />)
+      await screen.findByRole('alert')
+      expect(screen.getAllByRole('alert')).toHaveLength(1)
+
+      const sent = lists({})
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+      expect(await screen.findByText('No games yet.')).toBeInTheDocument()
+      expect(calls(sent).sort()).toEqual([FINISHED, ONGOING])
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('shows "Loading…" in the list\'s place while "Try again" reads it, by the same rule as a first load', async () => {
+      lists({ ongoing: problem(500), finished: ok(page([finishedGame()])) })
+      renderWithQueries(<MyGamesScreen />)
+      await screen.findByRole('alert')
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+      try {
+        lists({ ongoing: new Promise<Reply>(() => {}) })
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        await pass(0)
+        expect(screen.queryByRole('alert')).toBeNull()
+        expect(screen.queryByText('Loading…')).toBeNull()
+        await pass(LOADING_DELAY_MS)
+        expect(screen.getByText('Loading…')).toBeInTheDocument()
+        expect(table('Finished')).toBeInTheDocument()
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('keeps the empty state when reading the lists again fails', async () => {
@@ -378,7 +493,7 @@ describe('MyGamesScreen', () => {
       lists({ ongoing: problem(500) })
       renderWithQueries(<MyGamesScreen />)
 
-      await waitFor(() => expect(console.error).toHaveBeenCalled())
+      await screen.findByRole('alert')
       expect(screen.queryByText('No games yet.')).not.toBeInTheDocument()
       expect(
         screen.queryByRole('heading', { level: 2 })
@@ -499,6 +614,30 @@ describe('MyGamesScreen', () => {
 
       expect(unfinishedLinks()).toEqual([`/games/${first.id}`])
       expect(pageTwoCalls(sent)).toHaveLength(1)
+    })
+
+    it('says so below the rows when the next page fails, and asks for it again on "Try again"', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      twoPages(problem(500))
+      renderWithQueries(<MyGamesScreen />)
+      await screen.findByRole('table', { name: 'Unfinished' })
+      scrollToEndOf(section('Unfinished'))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Your games could not be loaded')
+      expect(section('Unfinished')).toContainElement(alert)
+
+      const sent = twoPages()
+      fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+
+      await waitFor(() =>
+        expect(unfinishedLinks()).toEqual([
+          `/games/${first.id}`,
+          `/games/${second.id}`,
+        ])
+      )
+      expect(pageTwoCalls(sent)).toHaveLength(1)
+      expect(screen.queryByRole('alert')).toBeNull()
     })
   })
 

@@ -76,6 +76,14 @@ function unlessAborted<T>(value: T | Promise<T>, signal: AbortSignal) {
   })
 }
 
+// The answer of a server that cannot be reached: fetch fails. The failure is
+// marked handled at once, since the test hands it over before any request.
+export function unreachable(): Promise<Reply> {
+  const failure = Promise.reject(new TypeError('Failed to fetch'))
+  failure.catch(() => {})
+  return failure
+}
+
 export function calls(sent: Sent[]) {
   return sent.map(request => request.call)
 }
@@ -86,11 +94,10 @@ afterEach(() => {
 })
 
 // Renders with a query cache of its own, so no test sees another's session.
-// Failed queries are not retried, so a test sees a failure at once, unless
-// the test passes a cache of its own, such as one with the app's settings.
+// It is made as the app makes its own, with the same settings.
 export function renderWithQueries(
   ui: React.ReactElement,
-  queryClient = createQueryClient({ queries: { retry: false } })
+  queryClient = createQueryClient()
 ) {
   const result = render(ui, {
     wrapper: ({ children }) => (

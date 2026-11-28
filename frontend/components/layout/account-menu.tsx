@@ -2,6 +2,7 @@
 
 import { ChevronDownIcon, UserIcon } from 'lucide-react'
 
+import { FailureAlert } from '@/components/failure-alert'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useSignOut } from '@/features/auth/session'
+import { failureMessage } from '@/lib/failure-messages'
 
 // Phones get a 44px icon-only trigger and 44px items, for touch; from `md` up
 // the trigger shows the email, cut short with an ellipsis when the bar runs
@@ -25,10 +27,20 @@ import { useSignOut } from '@/features/auth/session'
 // Changing either height means changing `mt-1.5 md:mt-3` here.
 const MENU_GAP_BELOW_BAR = 4
 
+// A sign-out that fails is told in the menu, under Sign out, which is the
+// way to try again: choosing Sign out keeps the menu open, and closing the
+// menu forgets the failure.
 export function AccountMenu({ email }: { email: string }) {
   const signOut = useSignOut()
+  const failure = signOut.error
+    ? failureMessage('sign-out', signOut.error)
+    : undefined
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={open => {
+        if (!open) signOut.reset()
+      }}
+    >
       <DropdownMenuTrigger
         aria-label={email}
         className="flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-md border text-sm focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring md:size-auto md:h-8 md:min-w-0 md:shrink md:border-0 md:px-3"
@@ -51,10 +63,14 @@ export function AccountMenu({ email }: { email: string }) {
         <DropdownMenuSeparator className="mx-0 my-0" />
         <DropdownMenuItem
           className="h-11 md:h-8"
-          onSelect={() => signOut.mutate()}
+          onSelect={event => {
+            event.preventDefault()
+            signOut.mutate()
+          }}
         >
           Sign out
         </DropdownMenuItem>
+        {failure && <FailureAlert message={failure} className="mt-1" />}
       </DropdownMenuContent>
     </DropdownMenu>
   )

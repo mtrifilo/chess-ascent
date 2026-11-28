@@ -2,6 +2,7 @@
 
 import { CircleAlertIcon } from 'lucide-react'
 
+import { FailureAlert } from '@/components/failure-alert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { authPagePath } from '@/lib/return-path'
@@ -16,8 +17,10 @@ import {
 import { useSignIn } from './session'
 
 export function SignInForm() {
-  const { leaving, outcome, errors, passOn, formProps } =
-    useAuthForm(useSignIn())
+  const { leaving, outcome, errors, failure, passOn, formProps } = useAuthForm(
+    useSignIn(),
+    'sign-in'
+  )
   if (leaving) return null
 
   return (
@@ -33,6 +36,8 @@ export function SignInForm() {
           <AlertDescription>Check both and try again.</AlertDescription>
         </Alert>
       )}
+      {/* Its action is the form's own button. */}
+      {failure && <FailureAlert message={failure} />}
       <form {...formProps} className="flex flex-col gap-4">
         <FormField
           label="Email"

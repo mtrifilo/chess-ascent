@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   answer,
@@ -8,6 +8,7 @@ import {
   renderWithQueries,
   routerWith,
   SIGNED_OUT,
+  unreachable,
 } from '@/lib/test-support'
 
 import { SignUpForm } from './sign-up-form'
@@ -200,5 +201,37 @@ describe('SignUpForm', () => {
     fillIn('b@example.com', 'Secret-1', 'Sign up')
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/play'))
+  })
+  describe('when the request fails for a reason other than the fields', () => {
+    // The query cache reports each failure to the console.
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+    })
+    afterEach(() => {
+      vi.mocked(console.error).mockRestore()
+    })
+
+    it.each([
+      ['the API cannot be reached', unreachable],
+      ['the API fails', () => ({ status: 500, body: { status: 500 } })],
+    ])(
+      'says the account was not created, keeps the form, and offers no other button, when %s',
+      async (_, reply) => {
+        answer({ '/api/auth/me': SIGNED_OUT, '/api/auth/register': reply() })
+        renderWithQueries(<SignUpForm />)
+
+        fillIn('player@example.com', 'Long-enough-1', 'Sign up') // gitleaks:allow (made up for this test)
+
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent('Your account was not created')
+        expect(alert).toHaveTextContent(
+          'The server could not be reached. Try again.'
+        )
+        expect(within(alert).queryByRole('button')).toBeNull()
+        expect(screen.getAllByRole('button')).toHaveLength(1)
+        expect(screen.getByLabelText('Email')).toHaveValue('player@example.com')
+        expect(replace).not.toHaveBeenCalled()
+      }
+    )
   })
 })
