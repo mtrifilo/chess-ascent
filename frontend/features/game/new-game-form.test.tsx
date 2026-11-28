@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useRouter } from 'next/navigation'
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -236,6 +236,35 @@ describe('NewGameForm', () => {
         expect(push).toHaveBeenCalledWith(`/games/${GAME_ID}`)
       )
       expect(sent).toHaveLength(1)
+    })
+
+    it('keeps a second attempt started just before Next.js hides the page, and opens its game', async () => {
+      answer({ '/api/games': problem(500) })
+      const formIn = (mode: 'visible' | 'hidden') => (
+        <Activity mode={mode}>
+          <NewGameForm />
+        </Activity>
+      )
+      const { rerender } = renderWithQueries(formIn('visible'))
+      startGame()
+      await screen.findByRole('alert')
+
+      let settle!: (reply: Reply) => void
+      answer({
+        '/api/games': new Promise<Reply>(resolve => (settle = resolve)),
+      })
+      startGame()
+      // Hidden before React has rendered the attempt as pending.
+      expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
+      rerender(formIn('hidden'))
+      rerender(formIn('visible'))
+      await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+
+      expect(screen.getByRole('button', { name: 'Start game' })).toBeDisabled()
+      settle(created())
+      await waitFor(() =>
+        expect(push).toHaveBeenCalledWith(`/games/${GAME_ID}`)
+      )
     })
 
     it('shows nothing for a signed-out visitor, whom the API client sends to sign in', async () => {
