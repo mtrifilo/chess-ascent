@@ -20,8 +20,9 @@ using ChessAscent.Api.Web.Security;
 //     security filter chain, springdoc's API document).
 //   - Application/ is the place of the @Service layer: what the application
 //     does for a player, and the interfaces it needs from outside the
-//     process, such as an opponent and a source of hints. Its code is
-//     static helpers and plain types, not beans of its own in the container.
+//     process, such as an opponent and a source of hints. None of its
+//     classes is registered in the container as a service: its interfaces
+//     are, each with an implementation from Infrastructure/.
 //   - Domain/ is the domain package: the application's concepts and their
 //     rules, with no reference to a web framework, a database or a process,
 //     only to .NET and ChessAscent.Chess.
@@ -31,11 +32,13 @@ using ChessAscent.Api.Web.Security;
 //     interfaces that Application/ declares.
 // Dependencies point inwards: Web/ and Infrastructure/ use Application/ and
 // Domain/, Application/ uses Domain/, and Web/ and Infrastructure/ do not
-// use each other. One arrow is turned round from a layered Spring
-// application, where the service package depends on the repository
-// package: here the interface the application needs lives in Application/,
-// and Infrastructure/ depends on Application/ to implement it (dependency
-// inversion, or "ports and adapters"). This file stands outside the four
+// use each other. For the engines one arrow is turned round from a
+// layered Spring application, where the service package depends on the
+// package that talks to the outside: IOpponent and IHintProvider live in
+// Application/, and Infrastructure/ depends on Application/ to implement
+// them (dependency inversion, or "ports and adapters"). The saved-games
+// store has no such interface: GameStore is a concrete class in
+// Infrastructure/, used directly. This file stands outside the four
 // and wires them together by calling the registration methods of
 // Infrastructure/ and Web/.
 //
@@ -46,9 +49,10 @@ using ChessAscent.Api.Web.Security;
 // compiler accepts a reference in any direction, and `internal` (visible
 // anywhere in the assembly, wider than package-private) spans all of them.
 // The direction is a convention: neither the build nor a test checks it,
-// and not every file follows it. The game endpoints, for example, take
-// GameStore from Infrastructure/ directly, as a controller calling a
-// repository would.
+// and several files break it. The game endpoints take GameStore from
+// Infrastructure/ directly, as a controller calling a repository would,
+// and the registration code in Infrastructure/ tags its readiness checks
+// with HealthEndpoints.ReadinessTag from Web/.
 
 // LEARN: This file has no class and no `static void Main`. C# allows one file
 // per application to hold "top-level statements": the compiler wraps them in
