@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using ChessAscent.Api.Infrastructure.Database;
 
-namespace ChessAscent.Api.Tests.Web.Health;
+namespace ChessAscent.Api.Tests.Infrastructure.Database;
 
 public sealed class DatabaseReadinessTests
 {

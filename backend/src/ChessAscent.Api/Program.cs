@@ -18,9 +18,10 @@ using ChessAscent.Api.Web.Security;
 //     types and the mapping between them and the code below, with what a
 //     Spring application configures for HTTP alongside (Jackson, the
 //     security filter chain, springdoc's API document).
-//   - Application/ is the @Service layer: what the application does for a
-//     player, and the interfaces it needs from outside the process, such as
-//     an opponent and a source of hints.
+//   - Application/ is the place of the @Service layer: what the application
+//     does for a player, and the interfaces it needs from outside the
+//     process, such as an opponent and a source of hints. Its code is
+//     static helpers and plain types, not beans of its own in the container.
 //   - Domain/ is the domain package: the application's concepts and their
 //     rules, with no reference to a web framework, a database or a process,
 //     only to .NET and ChessAscent.Chess.
@@ -30,8 +31,13 @@ using ChessAscent.Api.Web.Security;
 //     interfaces that Application/ declares.
 // Dependencies point inwards: Web/ and Infrastructure/ use Application/ and
 // Domain/, Application/ uses Domain/, and Web/ and Infrastructure/ do not
-// use each other. This file stands outside the four: it registers every
-// service, so it uses all of them.
+// use each other. One arrow is turned round from a layered Spring
+// application, where the service package depends on the repository
+// package: here the interface the application needs lives in Application/,
+// and Infrastructure/ depends on Application/ to implement it (dependency
+// inversion, or "ports and adapters"). This file stands outside the four
+// and wires them together by calling the registration methods of
+// Infrastructure/ and Web/.
 //
 // Two differences from Java. A namespace is not tied to a directory as a
 // package is; this project names each namespace after its folder
@@ -39,8 +45,10 @@ using ChessAscent.Api.Web.Security;
 // folders are one project, so one assembly, not four Maven modules: the
 // compiler accepts a reference in any direction, and `internal` (visible
 // anywhere in the assembly, wider than package-private) spans all of them.
-// The direction is a convention that the build does not check, and not
-// every file follows it.
+// The direction is a convention: neither the build nor a test checks it,
+// and not every file follows it. The game endpoints, for example, take
+// GameStore from Infrastructure/ directly, as a controller calling a
+// repository would.
 
 // LEARN: This file has no class and no `static void Main`. C# allows one file
 // per application to hold "top-level statements": the compiler wraps them in
