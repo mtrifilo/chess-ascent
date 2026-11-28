@@ -548,9 +548,8 @@ public static partial class GameEndpoints
         IReadOnlyList<PlayedMove> moves,
         CancellationToken cancellationToken)
     {
-        var appended = await store.AppendMovesAsync(
-            playerId, game.Id, game.NextHalfMoveNumber, moves, board.Status, cancellationToken);
-        return appended switch
+        return (await store.AppendMovesAsync(
+            playerId, game.Id, game.NextHalfMoveNumber, moves, board.Status, cancellationToken)) switch
         {
             MovesAppended saved => TypedResults.Ok(GameMapping.ToResponse(WithMoves(game, moves, saved), board)),
             GameNotFound => NotFoundProblem(),

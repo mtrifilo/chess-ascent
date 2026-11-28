@@ -42,8 +42,7 @@ internal static class ComputerMoves
         this IOpponent opponent, IChessGame board, int strength, CancellationToken cancellationToken)
     {
         var moves = board.History.Select(move => move.Uci).ToList();
-        var reply = await opponent.ChooseMoveAsync(moves, strength, cancellationToken);
-        return reply switch
+        return (await opponent.ChooseMoveAsync(moves, strength, cancellationToken)) switch
         {
             // The opponent has already checked its move against the same
             // rules. This check is the one the saved game depends on, so a

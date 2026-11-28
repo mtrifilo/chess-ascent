@@ -65,9 +65,8 @@ public sealed class FairyStockfishHintProvider(EnginePool pool, IChessRules rule
 
     public async Task<HintReply> FindBestMoveAsync(IReadOnlyList<string> moves, CancellationToken cancellationToken)
     {
-        var result = await LegalMoveSearch.FindAsync(
-            pool, kind: EngineKind, engineName: EngineName, role: "The hint engine", rules, moves, ConfigureAsync, HintSearch, logger, cancellationToken);
-        return result switch
+        return (await LegalMoveSearch.FindAsync(
+            pool, kind: EngineKind, engineName: EngineName, role: "The hint engine", rules, moves, ConfigureAsync, HintSearch, logger, cancellationToken)) switch
         {
             EngineMove { Uci: var move } => new HintMove(move),
             InvalidMoveInHistory invalid => invalid,
