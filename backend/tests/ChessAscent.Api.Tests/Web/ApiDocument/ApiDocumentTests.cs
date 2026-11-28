@@ -248,7 +248,7 @@ public sealed class ApiDocumentTests(ApiFactory factory) : IClassFixture<ApiFact
             .Should().BeEquivalentTo(statuses);
     }
 
-    // The cross-site refusal (Security/CrossSiteRequests.cs) applies to every
+    // The cross-site refusal (Web/Security/CrossSiteRequests.cs) applies to every
     // method but the safe ones, so every such operation must declare its 403.
     [Fact]
     public async Task EveryOperationThatCanChangeStateListsTheCrossSiteRefusal()

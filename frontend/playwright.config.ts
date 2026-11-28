@@ -53,7 +53,7 @@ export default defineConfig({
         ASPNETCORE_ENVIRONMENT: 'Development',
         ConnectionStrings__ChessAscent: `Host=127.0.0.1;Port=${databasePort};Database=chess_ascent;Username=chess_ascent;Password=local-development-only`, // gitleaks:allow (the Docker Compose database's, as in appsettings.Development.json)
         // The computer plays the first legal move, so it needs no engine
-        // and the test knows its reply (Opponents/OpponentServices.cs).
+        // and the test knows its reply (Infrastructure/Opponents/OpponentServices.cs).
         Opponent__UseFirstLegalMove: 'true',
         // The API logs to standard output, which Playwright drops; from
         // warnings up it writes to standard error instead, which Playwright
