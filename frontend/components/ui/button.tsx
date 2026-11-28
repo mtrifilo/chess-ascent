@@ -4,6 +4,13 @@ import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '@/lib/utils'
 
+// The focus ring of a filled button, whose fill is as dark as the ring or
+// is the ring's own colour: an outline 2px clear of the button, so the
+// surface behind it, whatever it is, shows between fill and ring. A ring
+// drawn against the fill would read only as the button growing.
+const FILLED_FOCUS =
+  'focus-visible:ring-0 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring'
+
 // Button labels use Semi Bold to match the design-system Button. Schibsted Grotesk
 // (the body font) ships a real 600, so `font-semibold` is genuine here.
 const buttonVariants = cva(
@@ -11,12 +18,12 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        default: `bg-primary text-primary-foreground hover:bg-primary/90 ${FILLED_FOCUS}`,
         destructive:
           // Dark mode thins the fill to 60% over a near-black page, so the
           // label takes the light foreground there rather than the dark
           // destructive-foreground, which would sink into it.
-          'bg-destructive text-destructive-foreground hover:bg-destructive/90 dark:bg-destructive/60 dark:text-foreground',
+          `bg-destructive text-destructive-foreground hover:bg-destructive/90 dark:bg-destructive/60 dark:text-foreground ${FILLED_FOCUS}`,
         outline:
           // Dark-mode hover darkens the background (dark:hover:bg-input/50),
           // where the light-mode hover text (near-black accent-foreground)

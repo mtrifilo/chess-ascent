@@ -154,7 +154,10 @@ function Choices<Option extends string | number>({
                 // In light mode the outline is drawn without a fill, so the
                 // card shows through.
                 !chosen && 'bg-transparent',
-                'h-12.75 cursor-pointer has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring md:h-8'
+                // The focus ring stands 2px clear of the option, as on a
+                // filled button (components/ui/button.tsx), since the
+                // chosen option is filled.
+                'h-12.75 cursor-pointer has-focus-visible:outline-solid has-focus-visible:outline-[3px] has-focus-visible:outline-offset-2 has-focus-visible:outline-ring md:h-8'
               )}
             >
               <input

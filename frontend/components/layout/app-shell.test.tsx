@@ -97,6 +97,40 @@ describe('AppShell', () => {
     expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
   })
 
+  it('moves between items with the arrow keys, and closes on Escape, giving focus back to its trigger', async () => {
+    const trigger = await renderSignedIn()
+    trigger.focus()
+
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    const signOut = await screen.findByRole('menuitem', { name: 'Sign out' })
+    await waitFor(() => expect(signOut).toHaveFocus())
+    // The menu handles the arrow keys (it prevents their default, which
+    // would scroll the page behind it), and with one item they stay on it.
+    expect(fireEvent.keyDown(signOut, { key: 'ArrowDown' })).toBe(false)
+    expect(signOut).toHaveFocus()
+    expect(fireEvent.keyDown(signOut, { key: 'ArrowUp' })).toBe(false)
+    expect(signOut).toHaveFocus()
+
+    fireEvent.keyDown(signOut, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    expect(trigger).toHaveFocus()
+  })
+
+  it('leaves the rest of the page to assistive technology while open, and closes on a press outside it', async () => {
+    const trigger = await renderSignedIn()
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    await screen.findByRole('menu')
+
+    expect(document.querySelector('[aria-hidden="true"] main')).toBeNull()
+    expect(screen.getByRole('main')).not.toHaveAttribute('aria-hidden')
+    expect(screen.getByRole('banner')).not.toHaveAttribute('aria-hidden')
+
+    fireEvent.pointerDown(screen.getByRole('main'))
+
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  })
+
   it('signs out from the account menu, then loads the page afresh', async () => {
     const trigger = await renderSignedIn()
     const sent = answer({
@@ -136,18 +170,52 @@ describe('AppShell', () => {
       async (_, reply) => {
         const { sent } = await signOutWith(reply())
 
-        const alert = await screen.findByRole('alert')
-        expect(alert).toHaveTextContent('You are still signed in')
-        expect(alert).toHaveTextContent(
+        await screen.findByRole('alert')
+        const menu = screen.getByRole('menu')
+        expect(menu).toHaveTextContent('You are still signed in')
+        expect(menu).toHaveTextContent(
           'The server could not be reached. Try again.'
         )
-        expect(within(alert).queryByRole('button')).toBeNull()
-        expect(within(screen.getByRole('menu')).getByRole('alert')).toBe(alert)
+        expect(within(menu).queryByRole('button')).toBeNull()
         expect(calls(sent)).toContain('POST /api/auth/sign-out')
         expect(reloadPage).not.toHaveBeenCalled()
         expect(console.error).toHaveBeenCalled()
       }
     )
+
+    it('holds only what a menu may hold, and announces the failure once, outside the menu', async () => {
+      await signOutWith(unreachable())
+
+      const alert = await screen.findByRole('alert')
+      const menu = screen.getByRole('menu')
+      // A menu may own menu items, separators and groups of them; the
+      // message in it has no role of its own.
+      const roles = [...menu.querySelectorAll('[role]')].map(element =>
+        element.getAttribute('role')
+      )
+      expect(roles).toEqual(['separator', 'menuitem'])
+      expect(screen.getAllByRole('alert')).toEqual([alert])
+      expect(menu.contains(alert)).toBe(false)
+      expect(alert).toHaveTextContent(
+        'You are still signed in. The server could not be reached. Try again.'
+      )
+      // As drawn: the title, then the line, under Sign out.
+      expect(within(menu).getByText('You are still signed in')).toBeVisible()
+      expect(
+        within(menu).getByText('The server could not be reached. Try again.')
+      ).toBeVisible()
+    })
+
+    it('announces a second failure afresh', async () => {
+      await signOutWith(problem(500))
+      const first = await screen.findByRole('alert')
+
+      answer({ ...signedIn, '/api/auth/sign-out': problem(500) })
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+
+      await waitFor(() => expect(screen.getByRole('alert')).not.toBe(first))
+      expect(screen.getAllByRole('alert')).toHaveLength(1)
+    })
 
     it('signs out when Sign out is chosen again and succeeds', async () => {
       await signOutWith(problem(500))
@@ -172,6 +240,8 @@ describe('AppShell', () => {
 
       settle(problem(500))
       await waitFor(() => expect(console.error).toHaveBeenCalled())
+      // Nor is it announced while the menu is closed.
+      expect(screen.queryByRole('alert')).toBeNull()
       fireEvent.keyDown(trigger, { key: 'Enter' })
 
       await screen.findByRole('menu')

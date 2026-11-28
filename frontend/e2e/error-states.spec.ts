@@ -215,21 +215,16 @@ test('each error message and "Loading…", from the keyboard, checked by axe', a
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(alertSaying(page, 'You are still signed in')).toBeVisible()
-  // Two known violations, each waiting on the owner. While the menu is
-  // open, its library (Radix) hides the rest of the page from assistive
-  // technology with aria-hidden, though the page keeps controls that take
-  // focus (serious), failure or not. And the failure's alert sits inside
-  // the menu, which ARIA allows to hold only menu items (critical): moving
-  // it out of the menu changes where the approved message shows.
-  await checkAccessibility(page, 'in the account menu, still signed in', [
-    { rule: 'aria-hidden-focus', elements: /^<(header|main)\b/ },
-    {
-      rule: 'aria-required-children',
-      elements: /^<div[^>]* role="menu"/,
-      because: /not allowed: \[role=alert\]$/m,
-    },
-  ])
+  // The message shows in the menu, and is announced by an alert outside it,
+  // as a menu may hold only menu items.
+  await expect(page.getByRole('menu')).toContainText('You are still signed in')
+  await expect(
+    alertSaying(
+      page,
+      'You are still signed in. The server could not be reached.'
+    )
+  ).toHaveCount(1)
+  await checkAccessibility(page, 'in the account menu, still signed in')
   await page.keyboard.press('Escape')
   await restore()
 

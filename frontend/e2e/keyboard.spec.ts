@@ -65,6 +65,26 @@ test('a game played from the keyboard alone, every route checked by axe', async 
   await expect(page.getByRole('heading', { name: 'New game' })).toBeVisible()
   await checkAccessibility(page, 'signed in at /play')
 
+  // A filled control's focus ring stands clear of its fill: the chosen
+  // colour, and Start game.
+  await tabTo(page, 'White')
+  await expectRingClearOfFill(page, 'label')
+  await tabTo(page, 'Start game')
+  await expectRingClearOfFill(page)
+
+  // The account menu: opened from the keyboard, the arrow keys keep to its
+  // one item, and Escape closes it and gives focus back to its trigger.
+  await tabTo(page, email)
+  await page.keyboard.press('Enter')
+  const signOut = page.getByRole('menuitem', { name: 'Sign out' })
+  await expect(signOut).toBeFocused()
+  await checkAccessibility(page, 'signed in, with the account menu open')
+  await page.keyboard.press('ArrowDown')
+  await expect(signOut).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: email })).toBeFocused()
+
   // My games, empty, and back to a new game from there.
   await tabTo(page, 'My games')
   await page.keyboard.press('Enter')
@@ -242,6 +262,29 @@ test('a game played from the keyboard alone, every route checked by axe', async 
   await expect(marked).toHaveText('O-O')
   await expectNoPointerPresses(page)
 })
+
+// The focus ring of the control with focus (or of its nearest `closest`
+// ancestor, for a radio drawn by its label): an outline in the ring token,
+// 3px wide and 2px clear of the control, and no ring drawn against it.
+async function expectRingClearOfFill(page: Page, closest?: string) {
+  await expect
+    .poll(() =>
+      page.evaluate(selector => {
+        const focused = document.activeElement!
+        const style = getComputedStyle(
+          selector ? focused.closest(selector)! : focused
+        )
+        return [
+          style.outlineStyle,
+          style.outlineWidth,
+          style.outlineOffset,
+          style.outlineColor,
+          style.boxShadow.includes('0px 0px 0px 3px'),
+        ]
+      }, closest)
+    )
+    .toEqual(['solid', '3px', '2px', 'rgb(206, 82, 26)', false])
+}
 
 async function expectNoPointerPresses(page: Page) {
   const presses = await page.evaluate(() =>

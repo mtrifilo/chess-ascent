@@ -18,19 +18,28 @@ import { cn } from '@/lib/utils'
 // tries again is already on the screen.
 //
 // The alert role makes a screen reader announce the alert when it appears.
+// With `announced` false it has no role, for a place whose role allows no
+// alert inside it, such as a menu; the caller then announces the message
+// itself, outside that place (FailureAnnouncement).
 export function FailureAlert({
   message,
   onAction,
   actionHref,
+  announced = true,
   className,
 }: {
   message: FailureMessage
   onAction?: () => void
   actionHref?: string
+  announced?: boolean
   className?: string
 }) {
   return (
-    <Alert variant="destructive" className={cn('gap-y-2', className)}>
+    <Alert
+      variant="destructive"
+      role={announced ? 'alert' : undefined}
+      className={cn('gap-y-2', className)}
+    >
       <CircleAlertIcon aria-hidden />
       <AlertTitle className="line-clamp-none tracking-normal">
         {message.title}
@@ -53,6 +62,23 @@ export function FailureAlert({
         )}
       </AlertDescription>
     </Alert>
+  )
+}
+
+// A failure's title and line, unseen, for a screen reader to announce where
+// its FailureAlert is drawn without its role. Each `id` is one failure: the
+// same words failing again are announced again.
+export function FailureAnnouncement({
+  message,
+  id,
+}: {
+  message: FailureMessage
+  id: number
+}) {
+  return (
+    <div key={id} role="alert" className="sr-only">
+      {message.title}. {message.line}
+    </div>
   )
 }
 
