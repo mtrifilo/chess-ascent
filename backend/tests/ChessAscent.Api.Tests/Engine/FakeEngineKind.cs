@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
-using ChessAscent.Api.Engine;
+using ChessAscent.Api.Infrastructure.Engine;
 using Microsoft.Extensions.Configuration;
 
 namespace ChessAscent.Api.Tests.Engine;

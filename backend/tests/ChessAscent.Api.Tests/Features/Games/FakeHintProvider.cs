@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using ChessAscent.Api.Hints;
+using ChessAscent.Api.Application.Hints;
 
 namespace ChessAscent.Api.Tests.Features.Games;
 

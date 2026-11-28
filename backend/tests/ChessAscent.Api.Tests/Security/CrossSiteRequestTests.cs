@@ -1,6 +1,6 @@
 using System.Net;
-using ChessAscent.Api.Security;
 using ChessAscent.Api.Tests.Features.Accounts;
+using ChessAscent.Api.Web.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Net.Http.Headers;

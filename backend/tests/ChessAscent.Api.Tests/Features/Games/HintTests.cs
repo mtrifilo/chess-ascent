@@ -1,8 +1,10 @@
 using System.Net;
-using ChessAscent.Api.Features.Games;
-using ChessAscent.Api.Hints;
-using ChessAscent.Api.Opponents;
-using ChessAscent.Api.Security;
+using ChessAscent.Api.Application.Games;
+using ChessAscent.Api.Application.Hints;
+using ChessAscent.Api.Application.Opponents;
+using ChessAscent.Api.Domain.Games;
+using ChessAscent.Api.Web.Games;
+using ChessAscent.Api.Web.Security;
 using ChessAscent.Chess;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Net.Http.Headers;

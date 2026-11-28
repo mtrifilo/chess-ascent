@@ -1,7 +1,8 @@
 using System.Net;
-using ChessAscent.Api.Features.Games;
-using ChessAscent.Api.Security;
+using ChessAscent.Api.Domain.Games;
 using ChessAscent.Api.Tests.Features.Accounts;
+using ChessAscent.Api.Web.Games;
+using ChessAscent.Api.Web.Security;
 using Microsoft.Net.Http.Headers;
 using static ChessAscent.Api.Tests.Features.Games.GameRequests;
 using AccountData = ChessAscent.Api.Tests.Features.Accounts.Accounts;

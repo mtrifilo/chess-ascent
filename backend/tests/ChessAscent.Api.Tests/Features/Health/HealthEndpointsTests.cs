@@ -1,5 +1,5 @@
 using System.Net;
-using ChessAscent.Api.Features.Health;
+using ChessAscent.Api.Web.Health;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 

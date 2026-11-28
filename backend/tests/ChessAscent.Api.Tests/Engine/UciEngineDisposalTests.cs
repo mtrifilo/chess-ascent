@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using ChessAscent.Api.Engine;
+using ChessAscent.Api.Infrastructure.Engine;
 
 namespace ChessAscent.Api.Tests.Engine;
 

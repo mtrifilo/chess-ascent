@@ -1,5 +1,5 @@
 using System.Net;
-using ChessAscent.Api.Engine;
+using ChessAscent.Api.Infrastructure.Engine;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

@@ -1,7 +1,9 @@
 using System.Reflection;
-using ChessAscent.Api.Database;
-using ChessAscent.Api.Database.Migrations;
-using ChessAscent.Api.Features.Games;
+using ChessAscent.Api.Application.Games;
+using ChessAscent.Api.Domain.Games;
+using ChessAscent.Api.Infrastructure.Database;
+using ChessAscent.Api.Infrastructure.Database.Migrations;
+using ChessAscent.Api.Infrastructure.Games;
 using ChessAscent.Api.Tests.Features.Games;
 using ChessAscent.Chess;
 using Microsoft.AspNetCore.Identity;

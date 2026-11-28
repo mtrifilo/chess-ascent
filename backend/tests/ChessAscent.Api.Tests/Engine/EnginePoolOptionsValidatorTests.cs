@@ -1,4 +1,4 @@
-using ChessAscent.Api.Engine;
+using ChessAscent.Api.Infrastructure.Engine;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 

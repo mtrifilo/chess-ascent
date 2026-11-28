@@ -1,4 +1,6 @@
-using ChessAscent.Api.Features.Games;
+using ChessAscent.Api.Application.Games;
+using ChessAscent.Api.Domain.Games;
+using ChessAscent.Api.Infrastructure.Games;
 using ChessAscent.Chess;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;

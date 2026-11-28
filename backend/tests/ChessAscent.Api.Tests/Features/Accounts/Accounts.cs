@@ -1,5 +1,5 @@
 using System.Net;
-using ChessAscent.Api.Features.Accounts;
+using ChessAscent.Api.Web.Accounts;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Net.Http.Headers;

@@ -1,4 +1,4 @@
-using ChessAscent.Api.Database;
+using ChessAscent.Api.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;

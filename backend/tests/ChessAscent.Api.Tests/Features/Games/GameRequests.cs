@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text.Json;
-using ChessAscent.Api.Features.Games;
-using ChessAscent.Api.Json;
 using ChessAscent.Api.Tests.Features.Accounts;
+using ChessAscent.Api.Web.Games;
+using ChessAscent.Api.Web.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;

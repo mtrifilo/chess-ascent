@@ -1,6 +1,6 @@
 using System.Net;
-using ChessAscent.Api.Database;
-using ChessAscent.Api.Features.Accounts;
+using ChessAscent.Api.Infrastructure.Database;
+using ChessAscent.Api.Web.Accounts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;

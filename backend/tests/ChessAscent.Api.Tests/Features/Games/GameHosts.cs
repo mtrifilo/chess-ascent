@@ -1,5 +1,5 @@
-using ChessAscent.Api.Hints;
-using ChessAscent.Api.Opponents;
+using ChessAscent.Api.Application.Hints;
+using ChessAscent.Api.Application.Opponents;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;

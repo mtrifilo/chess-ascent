@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using ChessAscent.Api.Engine;
+using ChessAscent.Api.Infrastructure.Engine;
 
 namespace ChessAscent.Api.Tests.Engine;
 

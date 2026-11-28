@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using ChessAscent.Api.Opponents;
+using ChessAscent.Api.Application.Opponents;
 
 namespace ChessAscent.Api.Tests.Features.Games;
 

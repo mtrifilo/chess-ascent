@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using ChessAscent.Api.Features.Games;
-using ChessAscent.Api.Opponents;
+using ChessAscent.Api.Application.Opponents;
+using ChessAscent.Api.Domain.Games;
+using ChessAscent.Api.Domain.Opponents;
+using ChessAscent.Api.Web.Games;
 using ChessAscent.Chess;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;

@@ -1,5 +1,5 @@
 using System.Net;
-using ChessAscent.Api.Features.AppVersion;
+using ChessAscent.Api.Web.AppVersion;
 
 namespace ChessAscent.Api.Tests.Features.AppVersion;
 

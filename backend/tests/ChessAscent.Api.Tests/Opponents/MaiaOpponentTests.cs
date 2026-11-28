@@ -1,5 +1,7 @@
-using ChessAscent.Api.Engine;
-using ChessAscent.Api.Opponents;
+using ChessAscent.Api.Application.Opponents;
+using ChessAscent.Api.Domain.Opponents;
+using ChessAscent.Api.Infrastructure.Engine;
+using ChessAscent.Api.Infrastructure.Opponents;
 using ChessAscent.Api.Tests.Engine;
 using ChessAscent.Chess;
 using Microsoft.Extensions.Logging;

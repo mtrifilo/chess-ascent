@@ -1,7 +1,7 @@
 using System.Net;
-using ChessAscent.Api.Database;
-using ChessAscent.Api.Features.Games;
+using ChessAscent.Api.Infrastructure.Database;
 using ChessAscent.Api.Tests.Features.Accounts;
+using ChessAscent.Api.Web.Games;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using AccountData = ChessAscent.Api.Tests.Features.Accounts.Accounts;

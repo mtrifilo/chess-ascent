@@ -1,5 +1,5 @@
 using System.Net;
-using ChessAscent.Api.Database;
+using ChessAscent.Api.Infrastructure.Database;
 using ChessAscent.Api.Tests.Features.Accounts;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;

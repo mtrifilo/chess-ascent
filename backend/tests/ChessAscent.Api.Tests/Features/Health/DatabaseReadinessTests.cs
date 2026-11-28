@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Net;
-using ChessAscent.Api.Database;
+using ChessAscent.Api.Infrastructure.Database;
 
 namespace ChessAscent.Api.Tests.Features.Health;
 

@@ -1,4 +1,5 @@
-using ChessAscent.Api.Opponents;
+using ChessAscent.Api.Application.Opponents;
+using ChessAscent.Api.Infrastructure.Opponents;
 using ChessAscent.Api.Tests.Features.Games;
 using ChessAscent.Chess;
 

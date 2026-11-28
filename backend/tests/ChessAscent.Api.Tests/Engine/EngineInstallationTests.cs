@@ -1,5 +1,5 @@
-using ChessAscent.Api.Engine;
-using ChessAscent.Api.Opponents;
+using ChessAscent.Api.Infrastructure.Engine;
+using ChessAscent.Api.Infrastructure.Opponents;
 using Microsoft.Extensions.Configuration;
 
 namespace ChessAscent.Api.Tests.Engine;

@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
-using ChessAscent.Api.Engine;
-using ChessAscent.Api.Hints;
+using ChessAscent.Api.Infrastructure.Engine;
+using ChessAscent.Api.Infrastructure.Hints;
 using ChessAscent.Api.Tests.Engine;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;

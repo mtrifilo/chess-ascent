@@ -1,14 +1,15 @@
-using ChessAscent.Api.ApiDocument;
-using ChessAscent.Api.Database;
-using ChessAscent.Api.Engine;
-using ChessAscent.Api.Features.Accounts;
-using ChessAscent.Api.Features.AppVersion;
-using ChessAscent.Api.Features.Games;
-using ChessAscent.Api.Features.Health;
-using ChessAscent.Api.Hints;
-using ChessAscent.Api.Json;
-using ChessAscent.Api.Opponents;
-using ChessAscent.Api.Security;
+using ChessAscent.Api.Infrastructure.Database;
+using ChessAscent.Api.Infrastructure.Engine;
+using ChessAscent.Api.Infrastructure.Games;
+using ChessAscent.Api.Infrastructure.Hints;
+using ChessAscent.Api.Infrastructure.Opponents;
+using ChessAscent.Api.Web.Accounts;
+using ChessAscent.Api.Web.ApiDocument;
+using ChessAscent.Api.Web.AppVersion;
+using ChessAscent.Api.Web.Games;
+using ChessAscent.Api.Web.Health;
+using ChessAscent.Api.Web.Json;
+using ChessAscent.Api.Web.Security;
 
 // LEARN: This file has no class and no `static void Main`. C# allows one file
 // per application to hold "top-level statements": the compiler wraps them in
