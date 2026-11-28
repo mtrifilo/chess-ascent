@@ -33,4 +33,39 @@ describe('Loading', () => {
 
     expect(screen.queryByText('Loading…')).toBeNull()
   })
+
+  describe('replaced in the same render by another, as one load follows another', () => {
+    it('lets the second count its wait from when the first began', () => {
+      const { rerender } = render(<Loading key="first" />)
+      act(() => vi.advanceTimersByTime(200))
+
+      rerender(<Loading key="second" />)
+      act(() => vi.advanceTimersByTime(LOADING_DELAY_MS - 201))
+      expect(screen.queryByText('Loading…')).toBeNull()
+      act(() => vi.advanceTimersByTime(1))
+      expect(screen.getByText('Loading…')).toBeInTheDocument()
+    })
+
+    it('keeps the word on the page when the first already showed it', () => {
+      const { rerender } = render(<Loading key="first" />)
+      act(() => vi.advanceTimersByTime(LOADING_DELAY_MS))
+
+      rerender(<Loading key="second" />)
+
+      expect(screen.getByText('Loading…')).toBeInTheDocument()
+    })
+  })
+
+  it('waits afresh for a load that starts after the last one ended', async () => {
+    const { unmount } = render(<Loading />)
+    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS))
+    unmount()
+    await act(async () => {})
+
+    render(<Loading />)
+    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS - 1))
+    expect(screen.queryByText('Loading…')).toBeNull()
+    act(() => vi.advanceTimersByTime(1))
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
+  })
 })

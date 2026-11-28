@@ -1,4 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+// Next.js's own boundary, which it builds from app/error.tsx. It is not a
+// public module: the second test below checks Next.js behaviour this page
+// relies on, and an upgrade that moves the module breaks the import here.
 import { ErrorBoundary } from 'next/dist/client/components/error-boundary'
 import { notFound } from 'next/navigation'
 import { Component, type ReactNode } from 'react'

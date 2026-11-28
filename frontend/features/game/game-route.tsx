@@ -37,8 +37,9 @@ export function GameRoute() {
 // come back, settles it as the game screen: a game the player ends there
 // keeps that screen. The choice is made while rendering, in the same pass
 // in which the game arrives, so a finished game opened afresh never shows
-// the game screen first. The game screen shows nothing until the game has
-// loaded, and both read it with one request.
+// the game screen first. Until the game has loaded, the game screen shows
+// only "Loading…" or why it could not be loaded, and both read the game with
+// one request.
 function GameOrReplay({ id }: { id: string }) {
   const { bfcacheId } = useRouter()
   const { data: game, dataUpdatedAt } = useGame(id)

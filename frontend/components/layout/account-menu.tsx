@@ -28,15 +28,16 @@ import { failureMessage } from '@/lib/failure-messages'
 const MENU_GAP_BELOW_BAR = 4
 
 // A sign-out that fails is told in the menu, under Sign out, which is the
-// way to try again: choosing Sign out keeps the menu open, and closing the
-// menu forgets the failure.
+// way to try again: choosing Sign out keeps the menu open. Opening or
+// closing the menu forgets a failure, so one that arrives after the menu
+// closed is not shown when it next opens.
 export function AccountMenu({ email }: { email: string }) {
   const signOut = useSignOut()
   const failure = failureMessage('sign-out', signOut.error)
   return (
     <DropdownMenu
-      onOpenChange={open => {
-        if (!open && signOut.isError) signOut.reset()
+      onOpenChange={() => {
+        if (signOut.isError) signOut.reset()
       }}
     >
       <DropdownMenuTrigger

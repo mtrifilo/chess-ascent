@@ -32,9 +32,9 @@ const LOOK_AHEAD = '0px 0px 100% 0px'
 // last row into view, and the second comes before the screen knows of the
 // first: `cancelRefetch: false` makes a request already on its way answer
 // it, where TanStack Query would otherwise cancel that request and send it
-// again. A page that fails is not asked for again until the list has been
-// read afresh: the rows already shown stay, and the query cache reports the
-// failure.
+// again. A page that fails is not asked for again from here until the list
+// has been read afresh: the rows already shown stay, and the screen shows
+// the failure with a "Try again" that asks for the page itself.
 export function useNextPage({
   data,
   hasNextPage,

@@ -256,7 +256,7 @@ describe('SignInForm', () => {
         answer({ '/api/auth/me': SIGNED_OUT, '/api/auth/sign-in': reply() })
         renderWithQueries(<SignInForm />)
 
-        fillIn('player@example.com', 'right', 'Sign in')
+        fillIn('player@example.com', 'right', 'Sign in') // gitleaks:allow (made up for this test)
 
         const alert = await screen.findByRole('alert')
         expect(alert).toHaveTextContent('You were not signed in')
@@ -266,7 +266,7 @@ describe('SignInForm', () => {
         expect(within(alert).queryByRole('button')).toBeNull()
         expect(screen.getAllByRole('button')).toHaveLength(1)
         expect(screen.getByLabelText('Email')).toHaveValue('player@example.com')
-        expect(screen.getByLabelText('Password')).toHaveValue('right')
+        expect(screen.getByLabelText('Password')).toHaveValue('right') // gitleaks:allow (made up for this test)
         expect(replace).not.toHaveBeenCalled()
       }
     )
@@ -274,7 +274,7 @@ describe('SignInForm', () => {
     it('signs in when the form is sent again and the API answers', async () => {
       answer({ '/api/auth/me': SIGNED_OUT, '/api/auth/sign-in': unreachable() })
       renderWithQueries(<SignInForm />)
-      fillIn('player@example.com', 'right', 'Sign in')
+      fillIn('player@example.com', 'right', 'Sign in') // gitleaks:allow (made up for this test)
       await screen.findByRole('alert')
 
       answer({
@@ -284,7 +284,7 @@ describe('SignInForm', () => {
           body: { email: 'player@example.com' },
         },
       })
-      fillIn('player@example.com', 'right', 'Sign in')
+      fillIn('player@example.com', 'right', 'Sign in') // gitleaks:allow (made up for this test)
 
       await waitFor(() => expect(replace).toHaveBeenCalledWith('/play'))
     })

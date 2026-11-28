@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { useRouter } from 'next/navigation'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LOADING_DELAY_MS } from '@/components/loading'
+import { Loading, LOADING_DELAY_MS } from '@/components/loading'
 import { reloadPage } from '@/lib/page-load'
 import {
   answer,
@@ -155,6 +155,27 @@ describe('RequireAccount', () => {
       await passTime(1)
       expect(screen.getByText('Loading…')).toBeInTheDocument()
       expect(screen.queryByText('My games')).toBeNull()
+    })
+
+    it('counts the page it shows next as the same load, waiting 300 ms in all', async () => {
+      fakeClock()
+      let settle!: (reply: Reply) => void
+      answer({
+        '/api/auth/me': new Promise<Reply>(resolve => (settle = resolve)),
+      })
+      // The page then waits for data of its own.
+      renderWithQueries(
+        <RequireAccount>
+          <Loading />
+        </RequireAccount>
+      )
+
+      await passTime(200)
+      settle(signedInAs('a@example.com'))
+      await passTime(LOADING_DELAY_MS - 201)
+      expect(screen.queryByText('Loading…')).toBeNull()
+      await passTime(1)
+      expect(screen.getByText('Loading…')).toBeInTheDocument()
     })
 
     it('shows nothing first when the check answers sooner', async () => {

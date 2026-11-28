@@ -2079,8 +2079,8 @@ describe('GameScreen: a hint', () => {
       expect(screen.queryByRole('alert')).toBeNull()
     })
 
-    // A hint is not retried, whatever the client, so the control is ready
-    // again at once; this holds that with the client the app makes.
+    // The app's query client tries no request again on its own
+    // (query-client.ts), so the control is ready again at once after one.
     it("asks once, and is ready again at once, with the app's own query settings", async () => {
       const sent = answer({
         [GAME_PATH]: ok(GAME),

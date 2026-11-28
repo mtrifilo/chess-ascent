@@ -10,8 +10,11 @@ import { cn } from '@/lib/utils'
 // the failure's message for `place`, whose "Try again" calls `onTryAgain`.
 // Asking again runs a read, so "Loading…" comes back by the same rule.
 //
-// `error` is the last read's failure, and `reading` whether a read runs now:
-// TanStack Query keeps a failed query's error while it is read again.
+// `error` is the last read's failure, and `reading` whether a read runs now.
+// TanStack Query clears the error of a query with no data when it reads it
+// again, but where one message stands for several reads (My games' two
+// lists), one can have failed while another still runs: the message waits
+// until none does.
 // `className` places the column both stand in, such as `mx-auto` to centre
 // it on the page.
 export function NotLoaded({

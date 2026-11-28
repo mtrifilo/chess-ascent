@@ -159,6 +159,25 @@ describe('AppShell', () => {
       await waitFor(() => expect(reloadPage).toHaveBeenCalledOnce())
     })
 
+    it('does not show a failure that arrived after the menu closed', async () => {
+      let settle!: (reply: Reply) => void
+      const { trigger, sent } = await signOutWith(
+        new Promise<Reply>(resolve => (settle = resolve))
+      )
+      await waitFor(() =>
+        expect(calls(sent)).toContain('POST /api/auth/sign-out')
+      )
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+
+      settle(problem(500))
+      await waitFor(() => expect(console.error).toHaveBeenCalled())
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+
+      await screen.findByRole('menu')
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
     it('forgets the failure when the menu closes', async () => {
       const { trigger } = await signOutWith(problem(500))
       await screen.findByRole('alert')

@@ -1,9 +1,12 @@
-// What the app says when something fails: the one place that turns a failed
-// request into a message, and the words of every error state. A screen asks
-// `failureMessage` with where the failure happened and what was thrown, and
-// shows the answer in a FailureAlert (components/failure-alert.tsx); no
-// screen holds error wording of its own. The API's own `detail` text is
-// never shown: it is written for whoever calls the API, not for a player.
+// What the app says when a request fails: the one place that turns a failed
+// request into a message, with the words of every error state, the error
+// boundary's and the not-found page's. A screen asks `failureMessage` with
+// where the failure happened and what was thrown, and shows the answer in a
+// FailureAlert (components/failure-alert.tsx); no screen words a failed
+// request itself. The answers that are not failures keep their own approved
+// wording in their screens: a refused sign-in, an email already in use, and
+// the field messages. The API's own `detail` text is never shown: it is
+// written for whoever calls the API, not for a player.
 
 // A request the API answered with a status the caller does not handle. It
 // keeps the status and the body, which for this API is a ProblemDetails
@@ -38,7 +41,9 @@ export type FailurePlace =
 // The label of the alert's own button, where it has one. Where the approved
 // wording names the form's, the confirmation's or the Hint button instead,
 // or no action at all, the alert has none: that control is already on the
-// screen.
+// screen. The screen that shows a message with an action gives FailureAlert
+// what the button does; a place whose message gains an action needs its
+// screen to give one too, or the button does nothing.
 export type FailureAction = 'Try again' | 'Reload' | 'Go to Play'
 
 export type FailureMessage = {

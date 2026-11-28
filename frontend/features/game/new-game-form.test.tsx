@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useRouter } from 'next/navigation'
+import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -192,6 +193,24 @@ describe('NewGameForm', () => {
       )
       expect(sent).toHaveLength(1)
       expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('forgets the failure when Next.js hides the page', async () => {
+      answer({ '/api/games': problem(500) })
+      const formIn = (mode: 'visible' | 'hidden') => (
+        <Activity mode={mode}>
+          <NewGameForm />
+        </Activity>
+      )
+      const { rerender } = renderWithQueries(formIn('visible'))
+      startGame()
+      await screen.findByRole('alert')
+
+      rerender(formIn('hidden'))
+      rerender(formIn('visible'))
+
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
     })
 
     it('shows nothing for a signed-out visitor, whom the API client sends to sign in', async () => {

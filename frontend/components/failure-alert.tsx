@@ -13,7 +13,8 @@ import { cn } from '@/lib/utils'
 // narrow place such as the account menu.
 //
 // The action either runs `onAction` or, given `actionHref`, goes to that
-// address. Without an action the alert has no button: the control that
+// address; a caller showing a message that has an action must give one of
+// the two. Without an action the alert has no button: the control that
 // tries again is already on the screen.
 //
 // The alert role makes a screen reader announce the alert when it appears.

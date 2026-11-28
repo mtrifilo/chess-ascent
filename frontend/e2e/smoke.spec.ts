@@ -15,11 +15,19 @@ const password = 'Smoke-test-1' // gitleaks:allow (made up for this test)
 test('a new player plays the computer, resigns and finds the game in My games', async ({
   page,
 }) => {
+  // The fields may be typed into before the page's script takes the form
+  // over, and keep what was typed. The press waits for the script, which
+  // asks the API who is signed in once React has mounted the page: pressed
+  // sooner, the browser would post the form to the page itself.
+  const sessionChecked = page.waitForResponse(
+    response => new URL(response.url()).pathname === '/api/auth/me'
+  )
   await page.goto('/sign-up')
   const emailField = page.getByLabel('Email')
   const passwordField = page.getByLabel('Password')
   await emailField.fill(email)
   await passwordField.fill(password)
+  await sessionChecked
   await expect(emailField).toHaveValue(email)
   await expect(passwordField).toHaveValue(password)
   await page.getByRole('button', { name: 'Sign up' }).click()
