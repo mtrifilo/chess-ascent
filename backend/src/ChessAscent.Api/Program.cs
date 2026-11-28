@@ -11,6 +11,37 @@ using ChessAscent.Api.Web.Health;
 using ChessAscent.Api.Web.Json;
 using ChessAscent.Api.Web.Security;
 
+// LEARN: The project's code sits in four top-level folders, each with one
+// folder per feature (Games, Accounts, Hints, Opponents and so on). They do
+// the jobs of the packages of a layered Spring application:
+//   - Web/ is the @RestController layer: endpoints, request and response
+//     types and the mapping between them and the code below, with what a
+//     Spring application configures for HTTP alongside (Jackson, the
+//     security filter chain, springdoc's API document).
+//   - Application/ is the @Service layer: what the application does for a
+//     player, and the interfaces it needs from outside the process, such as
+//     an opponent and a source of hints.
+//   - Domain/ is the domain package: the application's concepts and their
+//     rules, with no reference to a web framework, a database or a process,
+//     only to .NET and ChessAscent.Chess.
+//   - Infrastructure/ holds the @Repository classes and every other adapter
+//     to the outside world: the database (EF Core in JPA's place) and the
+//     chess engines, which run as child processes. It implements the
+//     interfaces that Application/ declares.
+// Dependencies point inwards. Web/ and Infrastructure/ use Application/ and
+// Domain/; Application/ uses Domain/; Domain/ uses none of the other three.
+// Web/ and Infrastructure/ do not use each other: this file, which
+// registers every service, is the one place that sees all four.
+//
+// Two differences from Java. A namespace is not tied to a directory as a
+// package is; this project names each namespace after its folder
+// (ChessAscent.Api.Web.Games for Web/Games) by convention. And the four
+// folders are one project, so one assembly, not four Maven modules: the
+// compiler accepts a reference in any direction, and `internal` (visible
+// anywhere in the assembly, wider than package-private) spans all of them.
+// The direction is a convention that the build does not check, and a few
+// files break it: the game endpoints, for one, call the store directly.
+
 // LEARN: This file has no class and no `static void Main`. C# allows one file
 // per application to hold "top-level statements": the compiler wraps them in
 // a generated `Program` class with a `Main` method. Execution starts at the
