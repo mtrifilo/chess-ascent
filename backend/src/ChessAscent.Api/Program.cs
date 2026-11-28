@@ -11,9 +11,11 @@ using ChessAscent.Api.Web.Health;
 using ChessAscent.Api.Web.Json;
 using ChessAscent.Api.Web.Security;
 
-// LEARN: The project's code sits in four top-level folders, each with one
-// folder per feature (Games, Accounts, Hints, Opponents and so on). They do
-// the jobs of the packages of a layered Spring application:
+// LEARN: The project's code sits in four top-level folders, each split
+// into one folder per feature (Games, Accounts, Hints, Opponents and so on).
+// A feature has a folder only in the layers it has code in: Accounts, for
+// one, is all in Web/. The four do the jobs of the packages of a layered
+// Spring application:
 //   - Web/ is the @RestController layer: endpoints, request and response
 //     types and the mapping between them and the code below, with what a
 //     Spring application configures for HTTP alongside (Jackson, the
@@ -38,9 +40,10 @@ using ChessAscent.Api.Web.Security;
 // Application/, and Infrastructure/ depends on Application/ to implement
 // them (dependency inversion, or "ports and adapters"). The saved-games
 // store has no such interface: GameStore is a concrete class in
-// Infrastructure/, used directly. This file stands outside the four
-// and wires them together by calling the registration methods of
-// Infrastructure/ and Web/.
+// Infrastructure/, used directly. This file stands outside the four and
+// wires them together: it calls the service registration, middleware and
+// endpoint methods of Infrastructure/ and Web/, and runs the database
+// migration.
 //
 // Two differences from Java. A namespace is not tied to a directory as a
 // package is; this project names each namespace after its folder
@@ -50,9 +53,12 @@ using ChessAscent.Api.Web.Security;
 // anywhere in the assembly, wider than package-private) spans all of them.
 // The direction is a convention: neither the build nor a test checks it,
 // and several files break it. The game endpoints take GameStore from
-// Infrastructure/ directly, as a controller calling a repository would,
-// and the registration code in Infrastructure/ tags its readiness checks
-// with HealthEndpoints.ReadinessTag from Web/.
+// Infrastructure/ directly, as a controller calling a repository would;
+// the account services wire Identity to the database from Web/; the
+// registration code in Infrastructure/ tags its readiness checks with
+// HealthEndpoints.ReadinessTag from Web/; and IOpponent, IHintProvider and
+// SavedGame in Application/ import Infrastructure/ namespaces so that
+// their doc comments can link to the classes that implement or store them.
 
 // LEARN: This file has no class and no `static void Main`. C# allows one file
 // per application to hold "top-level statements": the compiler wraps them in
