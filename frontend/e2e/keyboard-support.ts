@@ -26,22 +26,31 @@ function isPrimaryLabelContrast(violation: Result): boolean {
   )
 }
 
+// A violation a state expects, waiting on a decision: its rule, and the
+// elements it is found on, by their HTML.
+export type KnownViolation = { rule: string; elements: RegExp }
+
 // Each route and state is checked by axe, once anything animating, such as
 // a menu fading in, has finished. The test fails on any critical or serious
-// violation but the primary button's label contrast above, and the rules in
-// `known`, each of which a state names with the reason; those are reported,
-// in the run's output and with the test, with the state they were found in
-// and the elements.
+// violation but the primary button's label contrast above and the
+// violations in `known`, which the state's own call names with the reason;
+// those are reported, in the run's output and with the test, with the state
+// they were found in and the elements. A known violation that is no longer
+// found fails the test too, so its allowance goes when it is fixed.
 export async function checkAccessibility(
   page: Page,
   state: string,
-  known: string[] = []
+  known: KnownViolation[] = []
 ) {
   await page.evaluate(() =>
     Promise.all(document.getAnimations().map(animation => animation.finished))
   )
+  const matches = (violation: Result, { rule, elements }: KnownViolation) =>
+    violation.id === rule &&
+    violation.nodes.every(node => elements.test(node.html))
   const isKnown = (violation: Result) =>
-    isPrimaryLabelContrast(violation) || known.includes(violation.id)
+    isPrimaryLabelContrast(violation) ||
+    known.some(expected => matches(violation, expected))
   const { violations } = await new AxeBuilder({ page })
     // The development server's own overlay, which a build does not have.
     .exclude('nextjs-portal')
@@ -69,6 +78,12 @@ export async function checkAccessibility(
       .map(describe),
     `critical or serious violations ${state}`
   ).toEqual([])
+  for (const expected of known) {
+    expect(
+      violations.some(violation => matches(violation, expected)),
+      `the known ${expected.rule} violation ${state}, which has gone: remove its allowance`
+    ).toBe(true)
+  }
 }
 
 // Presses Tab (or, `backwards`, Shift+Tab) until the element with focus has

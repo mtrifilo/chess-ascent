@@ -7,9 +7,12 @@ import {
   tabTo,
 } from './keyboard-support'
 
-// Every error state and the loading state, reached from the keyboard alone:
+// The error states and the loading state, reached from the keyboard alone:
 // each is checked by axe, and where it has an action, Tab reaches it and
-// shows the focus ring. A failure is made by the test, which answers the
+// shows the focus ring. Every message the app words is reached once. Not
+// reached here: a failure of My games' second page, one list failing while
+// the other loads, and "Loading…" while the session check or a game loads,
+// which show the same alert and the same "Loading…" in another place. A failure is made by the test, which answers the
 // request as a server that cannot be reached would, or with a body the game
 // screen cannot draw. The computer plays the first legal move in ordinal
 // order of its coordinates (playwright.config.ts), so its reply to 1. e4 is
@@ -55,7 +58,7 @@ async function focusAction(page: Page, name: string) {
     .toContain(FOCUS_RING)
 }
 
-test('every error state and "Loading…", from the keyboard, checked by axe', async ({
+test('each error message and "Loading…", from the keyboard, checked by axe', async ({
   page,
 }) => {
   test.setTimeout(240_000)
@@ -77,7 +80,8 @@ test('every error state and "Loading…", from the keyboard, checked by axe', as
   await checkAccessibility(page, 'in Sign in, not signed in')
   await restore()
 
-  // Sign up, as a new player.
+  // Sign up, when the server cannot be reached, then as a new player.
+  restore = await failing(page, 'POST', '/api/auth/register', unreachable)
   const signUpChecked = page.waitForResponse(
     response => new URL(response.url()).pathname === '/api/auth/me'
   )
@@ -87,6 +91,11 @@ test('every error state and "Loading…", from the keyboard, checked by axe', as
   await page.keyboard.type(email)
   await page.keyboard.press('Tab')
   await page.keyboard.type(password)
+  await page.keyboard.press('Enter')
+  await expect(alertSaying(page, 'Your account was not created')).toBeVisible()
+  await checkAccessibility(page, 'in Sign up, not created')
+  await restore()
+  await tabTo(page, 'Sign up')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'New game' })).toBeVisible()
 
@@ -112,14 +121,18 @@ test('every error state and "Loading…", from the keyboard, checked by axe', as
   await page.keyboard.press('Enter')
   await expect(page.getByText('No games yet.')).toBeVisible()
 
-  // "Loading…", while My games takes its time.
+  // "Loading…", while My games' lists are held until the check is done.
+  let release!: () => void
+  const held = new Promise<void>(resolve => (release = resolve))
   restore = await failing(page, 'GET', '/api/games', async route => {
-    await new Promise(resolve => setTimeout(resolve, 2_000))
+    await held
     await route.continue()
   })
   await page.goto('/games')
   await expect(page.getByText('Loading…')).toBeVisible()
   await checkAccessibility(page, 'while My games loads')
+  await expect(page.getByText('Loading…')).toBeVisible()
+  release()
   await expect(page.getByText('No games yet.')).toBeVisible()
   await restore()
 
@@ -200,8 +213,8 @@ test('every error state and "Loading…", from the keyboard, checked by axe', as
   // the menu, which ARIA allows to hold only menu items (critical): moving
   // it out of the menu changes where the approved message shows.
   await checkAccessibility(page, 'in the account menu, still signed in', [
-    'aria-hidden-focus',
-    'aria-required-children',
+    { rule: 'aria-hidden-focus', elements: /^<(header|main)\b/ },
+    { rule: 'aria-required-children', elements: /^<div[^>]* role="menu"/ },
   ])
   await page.keyboard.press('Escape')
   await restore()
