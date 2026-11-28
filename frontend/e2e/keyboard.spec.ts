@@ -120,6 +120,9 @@ test('a game played from the keyboard alone, every route checked by axe', async 
     await page.waitForLoadState('networkidle')
     await checkAccessibility(page, `signed out at ${path}`)
   }
+  // As in smoke.spec.ts: typing waits until the page has asked who is
+  // signed in, by when React has taken over the form, since under `next
+  // dev` text typed before then is cleared.
   const sessionChecked = page.waitForResponse(
     response => new URL(response.url()).pathname === '/api/auth/me'
   )

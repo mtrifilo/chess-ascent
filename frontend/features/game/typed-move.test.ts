@@ -104,7 +104,17 @@ describe('matchTypedMove', () => {
   })
 
   it('calls anything else not a move', () => {
-    for (const typed of ['', '   ', 'hello', 'Ke9', 'Nf', 'e4 e5', 'Px4']) {
+    for (const typed of [
+      '',
+      '   ',
+      'hello',
+      'Ke9',
+      'Nf',
+      'e4 e5',
+      'Px4',
+      'Ne8=Q',
+      'e2xd3',
+    ]) {
       expect(matchTypedMove(typed, MIDDLEGAME)).toEqual({ kind: 'notAMove' })
     }
   })

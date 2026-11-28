@@ -30,10 +30,10 @@ import {
   lastMove,
   moveNumber,
   nextHalfMoveNumber,
-  playerName,
   playsComputer,
   promotionChoices,
   resultTitle,
+  thinkingText,
   toMoveText,
   toUci,
   type Game,
@@ -182,7 +182,7 @@ function LoadedGame({ game }: { game: Game }) {
 
   const status = thinking
     ? {
-        title: `${playerName(game, opponentSide)} is thinking`,
+        title: thinkingText(game, opponentSide),
         detail: toMoveText(opponentSide, moveNumber(thinking.fen)),
       }
     : {
@@ -383,10 +383,9 @@ function LoadedGame({ game }: { game: Game }) {
 // does not fall to the page when the controls that held it go.
 function ResultPanel({ game, takeFocus }: { game: Game; takeFocus: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null)
-  const [focusOnMount] = useState(takeFocus)
   useEffect(() => {
-    if (focusOnMount) heading.current?.focus()
-  }, [focusOnMount])
+    if (takeFocus) heading.current?.focus()
+  }, [takeFocus])
 
   return (
     <div className="flex flex-col gap-3 rounded-md border bg-card p-4">

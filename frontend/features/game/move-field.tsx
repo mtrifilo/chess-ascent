@@ -11,7 +11,7 @@ import { matchTypedMove, type NotatedMove, type TypedMove } from './typed-move'
 
 type Refusal = Exclude<TypedMove, { kind: 'move' }>['kind']
 
-export const REFUSAL_TEXT: Record<Refusal, string> = {
+const REFUSAL_TEXT: Record<Refusal, string> = {
   notAMove: 'That is not a move. Try e4, Nf3 or e2e4.',
   notLegal: 'That move is not legal here.',
   ambiguous:

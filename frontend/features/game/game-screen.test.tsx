@@ -69,6 +69,10 @@ const AFTER_E4_FEN = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b - - 0 1'
 
 const ok = (body: unknown): Reply => ({ status: 200, body })
 
+// Text as the screen shows it, leaving out the unseen region that announces
+// it, which keeps its latest announcement after the text has gone.
+const SHOWN = { ignore: 'script, style, [role="status"] *' }
+
 beforeEach(() => {
   board.props = undefined
   board.mounts = 0
@@ -1592,10 +1596,6 @@ describe('GameScreen: a hint', () => {
   const HINT = { from: 'g1', to: 'f3' }
   const PIECE_TEXT = 'Hint: move the knight on g1.'
   const MOVE_TEXT = 'Hint: knight from g1 to f3.'
-  // The hint line as the screen shows it, leaving out the unseen region
-  // that announces it, which keeps its latest announcement after the line
-  // has gone.
-  const SHOWN = { ignore: 'script, style, [role="status"] *' }
 
   // 1. e4 e5 2. Nf3 Nc6, White to move: the game after it has moved on.
   const MOVED_ON = computerGame({
@@ -2446,9 +2446,7 @@ describe('GameScreen: playing without a pointer', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
       expect(
-        screen.getByText('Hint: move the knight on g1.', {
-          ignore: 'script, style, [role="status"] *',
-        })
+        screen.getByText('Hint: move the knight on g1.', SHOWN)
       ).toBeInTheDocument()
       expect(region().firstElementChild).toBe(before)
     })
