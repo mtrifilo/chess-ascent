@@ -92,13 +92,12 @@ const FAILED: Record<FailurePlace, FailureMessage> = {
 // what is said there instead.
 const OPPONENT_UNAVAILABLE: Partial<Record<FailurePlace, FailureMessage>> = {
   'new-game': {
-    title: 'The game was not started',
+    ...FAILED['new-game'],
     line: 'The computer opponent is not available right now. Try again in a moment.',
   },
   move: {
-    title: 'Your move was not sent',
+    ...FAILED.move,
     line: 'The computer opponent is not available right now. The board shows the position before your move.',
-    action: 'Try again',
   },
 }
 
@@ -119,13 +118,14 @@ const ANSWERS: Partial<Record<FailurePlace, readonly number[]>> = {
 }
 
 // What to say about `failure`, thrown by a request made at `place`, or
-// undefined when it is not a failure there. Anything other than an answer
-// from the API, such as fetch failing because the server cannot be reached,
-// reads as a failure.
+// undefined when there is none or it is not a failure there. Anything other
+// than an answer from the API, such as fetch failing because the server
+// cannot be reached, reads as a failure.
 export function failureMessage(
   place: FailurePlace,
   failure: unknown
 ): FailureMessage | undefined {
+  if (failure === null || failure === undefined) return undefined
   if (failure instanceof RequestFailed) {
     if (failure.status === 401) return undefined
     if (ANSWERS[place]?.includes(failure.status)) return undefined

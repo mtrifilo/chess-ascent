@@ -28,7 +28,6 @@ export function FailureAlert({
   actionHref?: string
   className?: string
 }) {
-  const actionClass = 'h-12.75 px-4 text-foreground md:h-8 md:px-2'
   return (
     <Alert variant="destructive" className={cn('gap-y-2', className)}>
       <CircleAlertIcon aria-hidden />
@@ -37,20 +36,20 @@ export function FailureAlert({
       </AlertTitle>
       <AlertDescription className="gap-2 [&_p]:leading-5">
         <p>{message.line}</p>
-        {message.action &&
-          (actionHref !== undefined ? (
-            <Button asChild variant="outline" className={actionClass}>
+        {message.action && (
+          <Button
+            asChild={actionHref !== undefined}
+            variant="outline"
+            className="h-12.75 px-4 text-foreground md:h-8 md:px-2"
+            onClick={onAction}
+          >
+            {actionHref !== undefined ? (
               <Link href={actionHref}>{message.action}</Link>
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              className={actionClass}
-              onClick={onAction}
-            >
-              {message.action}
-            </Button>
-          ))}
+            ) : (
+              message.action
+            )}
+          </Button>
+        )}
       </AlertDescription>
     </Alert>
   )

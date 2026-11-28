@@ -1,24 +1,18 @@
-import { QueryClientProvider } from '@tanstack/react-query'
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LOADING_DELAY_MS } from '@/components/loading'
-import { createQueryClient } from '@/lib/query-client'
 import {
   answer,
   calls,
-  type Reply,
+  passTime,
+  problem,
   renderWithQueries,
+  type Reply,
   type Sent,
   unreachable,
+  fakeClock,
 } from '@/lib/test-support'
 
 import { dateText } from './game-row-text'
@@ -32,7 +26,6 @@ const ONGOING = `GET ${GAMES_PATH}?status=ongoing`
 const FINISHED = `GET ${GAMES_PATH}?status=finished`
 
 const ok = (body: unknown): Reply => ({ status: 200, body })
-const problem = (status: number): Reply => ({ status, body: { status } })
 
 // Answers the list API by status, and by cursor for later pages.
 function lists(replies: {
@@ -299,26 +292,25 @@ describe('MyGamesScreen', () => {
     afterEach(() => {
       vi.useRealTimers()
     })
-    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
     it('shows "Loading…" below the heading once they have taken longer than 300 ms', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      fakeClock()
       lists({
         ongoing: ok(page([unfinishedGame()])),
         finished: new Promise<Reply>(() => {}),
       })
       renderWithQueries(<MyGamesScreen />)
 
-      await pass(LOADING_DELAY_MS - 1)
+      await passTime(LOADING_DELAY_MS - 1)
       expect(screen.queryByText('Loading…')).toBeNull()
-      await pass(1)
+      await passTime(1)
       expect(screen.getByText('Loading…')).toBeInTheDocument()
       expect(screen.queryByRole('table')).toBeNull()
       expect(screen.queryByText('No games yet.')).toBeNull()
     })
 
     it('shows nothing first when they answer sooner', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      fakeClock()
       let settle!: (reply: Reply) => void
       lists({
         ongoing: ok(page([])),
@@ -326,9 +318,9 @@ describe('MyGamesScreen', () => {
       })
       renderWithQueries(<MyGamesScreen />)
 
-      await pass(LOADING_DELAY_MS - 1)
+      await passTime(LOADING_DELAY_MS - 1)
       settle(ok(page([])))
-      await pass(LOADING_DELAY_MS)
+      await passTime(LOADING_DELAY_MS)
 
       expect(screen.getByText('No games yet.')).toBeInTheDocument()
       expect(screen.queryByText('Loading…')).toBeNull()
@@ -369,11 +361,7 @@ describe('MyGamesScreen', () => {
       })
       // The query client as the app makes it, which decides for the whole
       // app what is tried again.
-      render(
-        <QueryClientProvider client={createQueryClient()}>
-          <MyGamesScreen />
-        </QueryClientProvider>
-      )
+      renderWithQueries(<MyGamesScreen />)
 
       expect(
         await screen.findByRole('table', { name: 'Finished' }, { timeout: 500 })
@@ -453,16 +441,15 @@ describe('MyGamesScreen', () => {
       lists({ ongoing: problem(500), finished: ok(page([finishedGame()])) })
       renderWithQueries(<MyGamesScreen />)
       await screen.findByRole('alert')
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-      const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+      fakeClock()
 
       try {
         lists({ ongoing: new Promise<Reply>(() => {}) })
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-        await pass(0)
+        await passTime(0)
         expect(screen.queryByRole('alert')).toBeNull()
         expect(screen.queryByText('Loading…')).toBeNull()
-        await pass(LOADING_DELAY_MS)
+        await passTime(LOADING_DELAY_MS)
         expect(screen.getByText('Loading…')).toBeInTheDocument()
         expect(table('Finished')).toBeInTheDocument()
       } finally {

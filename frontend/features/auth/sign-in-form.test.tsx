@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reloadPage } from '@/lib/page-load'
 import {
   answer,
-  type Reply,
   fillIn,
+  problem,
   renderWithQueries,
+  type Reply,
   routerWith,
   SIGNED_OUT,
   unreachable,
@@ -185,7 +186,7 @@ describe('SignInForm', () => {
   it('clears the fields and the last answer when Next.js hides the page', async () => {
     answer({
       '/api/auth/me': SIGNED_OUT,
-      '/api/auth/sign-in': { status: 401, body: { status: 401 } },
+      '/api/auth/sign-in': problem(401),
     })
     const { rerender } = renderWithQueries(
       <Activity mode="visible">
@@ -247,8 +248,8 @@ describe('SignInForm', () => {
 
     it.each([
       ['the API cannot be reached', unreachable],
-      ['the API fails', () => ({ status: 500, body: { status: 500 } })],
-      ['the API refuses it', () => ({ status: 403, body: { status: 403 } })],
+      ['the API fails', () => problem(500)],
+      ['the API refuses it', () => problem(403)],
     ])(
       'says the visitor was not signed in, keeps the form, and offers no other button, when %s',
       async (_, reply) => {

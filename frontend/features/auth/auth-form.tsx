@@ -8,7 +8,7 @@ import { PageHeading } from '@/components/layout/page-heading'
 import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { failureMessage, type FailureMessage } from '@/lib/failure-messages'
+import { failureMessage } from '@/lib/failure-messages'
 import { cn } from '@/lib/utils'
 import { RETURN_PATH_PARAM, returnPathFrom } from '@/lib/return-path'
 
@@ -43,9 +43,7 @@ export function useAuthForm<Outcome extends { kind: string }>(
 
   const errors: FieldErrors =
     outcome && 'errors' in outcome ? (outcome.errors as FieldErrors) : {}
-  const failure: FailureMessage | undefined = mutation.error
-    ? failureMessage(place, mutation.error)
-    : undefined
+  const failure = failureMessage(place, mutation.error)
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()

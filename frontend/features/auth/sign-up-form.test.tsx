@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   answer,
   fillIn,
+  problem,
   renderWithQueries,
   routerWith,
   SIGNED_OUT,
@@ -186,7 +187,7 @@ describe('SignUpForm', () => {
   it('signs up on a second attempt after the first is refused', async () => {
     answer({
       '/api/auth/me': SIGNED_OUT,
-      '/api/auth/register': { status: 409, body: { status: 409 } },
+      '/api/auth/register': problem(409),
     })
     renderWithQueries(<SignUpForm />)
     fillIn('player@example.com', 'Secret-1', 'Sign up')
@@ -213,7 +214,7 @@ describe('SignUpForm', () => {
 
     it.each([
       ['the API cannot be reached', unreachable],
-      ['the API fails', () => ({ status: 500, body: { status: 500 } })],
+      ['the API fails', () => problem(500)],
     ])(
       'says the account was not created, keeps the form, and offers no other button, when %s',
       async (_, reply) => {

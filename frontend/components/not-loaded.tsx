@@ -27,15 +27,19 @@ export function NotLoaded({
   onTryAgain: () => void
   className?: string
 }) {
-  const message = reading || !error ? undefined : failureMessage(place, error)
-  if (!reading && error && !message) return null
-  return (
-    <div className={cn(STAND_IN_WIDTH_CLASS, className)}>
-      {message ? (
-        <FailureAlert message={message} onAction={onTryAgain} />
-      ) : (
+  const columnClass = cn(STAND_IN_WIDTH_CLASS, className)
+  if (reading || !error) {
+    return (
+      <div className={columnClass}>
         <Loading />
-      )}
+      </div>
+    )
+  }
+  const message = failureMessage(place, error)
+  if (!message) return null
+  return (
+    <div className={columnClass}>
+      <FailureAlert message={message} onAction={onTryAgain} />
     </div>
   )
 }

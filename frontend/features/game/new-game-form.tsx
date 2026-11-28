@@ -39,9 +39,7 @@ export function NewGameForm() {
   )
   const strengthHintId = useId()
   const starting = createGame.isPending || opening
-  const failure = createGame.error
-    ? failureMessage('new-game', createGame.error)
-    : undefined
+  const failure = failureMessage('new-game', createGame.error)
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()

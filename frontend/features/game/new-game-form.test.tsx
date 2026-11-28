@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   answer,
-  type Reply,
+  problem,
   renderWithQueries,
+  type Reply,
   unreachable,
 } from '@/lib/test-support'
 
@@ -25,7 +26,6 @@ beforeEach(() => {
 })
 
 const created = (body = computerGame()): Reply => ({ status: 201, body })
-const problem = (status: number): Reply => ({ status, body: { status } })
 
 const group = (name: string) => screen.getByRole('group', { name })
 const choice = (groupName: string, option: string) =>

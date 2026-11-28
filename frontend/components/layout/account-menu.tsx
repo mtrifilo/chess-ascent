@@ -32,13 +32,11 @@ const MENU_GAP_BELOW_BAR = 4
 // menu forgets the failure.
 export function AccountMenu({ email }: { email: string }) {
   const signOut = useSignOut()
-  const failure = signOut.error
-    ? failureMessage('sign-out', signOut.error)
-    : undefined
+  const failure = failureMessage('sign-out', signOut.error)
   return (
     <DropdownMenu
       onOpenChange={open => {
-        if (!open) signOut.reset()
+        if (!open && signOut.isError) signOut.reset()
       }}
     >
       <DropdownMenuTrigger

@@ -10,13 +10,15 @@ import {
   usePageNavItem,
 } from '@/components/layout/page-nav-item'
 import { LOADING_DELAY_MS } from '@/components/loading'
-import { createQueryClient } from '@/lib/query-client'
 import {
   answer,
   calls,
-  type Reply,
+  passTime,
+  problem,
   renderWithQueries,
+  type Reply,
   unreachable,
+  fakeClock,
 } from '@/lib/test-support'
 
 import { MINIMUM_THINKING_MS } from './computer-thinking'
@@ -66,7 +68,6 @@ const RESIGN_PATH = `${GAME_PATH}/resign`
 const AFTER_E4_FEN = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b - - 0 1'
 
 const ok = (body: unknown): Reply => ({ status: 200, body })
-const problem = (status: number): Reply => ({ status, body: { status } })
 
 beforeEach(() => {
   board.props = undefined
@@ -554,13 +555,9 @@ describe('GameScreen', () => {
   })
 
   describe('a game against the computer', () => {
-    // Lets `ms` pass on the fake clock, and React render what that changes.
-    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-
     // The clock is faked only once the game has loaded, since the queries
     // that find it wait on real timers.
-    const fakeTheClock = () =>
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const fakeTheClock = () => fakeClock()
 
     afterEach(() => {
       vi.useRealTimers()
@@ -647,7 +644,7 @@ describe('GameScreen', () => {
       fakeTheClock()
 
       playOnBoard('e2', 'e4')
-      await pass(0)
+      await passTime(0)
 
       // The answer is in, with the reply, but the state holds: the list
       // shows the player's move and not the reply, and the board is locked.
@@ -663,11 +660,11 @@ describe('GameScreen', () => {
         readOnly: true,
       })
 
-      await pass(MINIMUM_THINKING_MS - 1)
+      await passTime(MINIMUM_THINKING_MS - 1)
       expect(heading()).toHaveTextContent('Maia 800 is thinking')
       expect(board.props!.fen).toBe(AFTER_E4_FEN)
 
-      await pass(1)
+      await passTime(1)
       expect(heading()).toHaveTextContent('Your move')
       expect(screen.getByText('White to move · move 2')).toBeInTheDocument()
       expect(screen.queryByText('Thinking…')).not.toBeInTheDocument()
@@ -708,7 +705,7 @@ describe('GameScreen', () => {
       fakeTheClock()
 
       playOnBoard('f1', 'b5')
-      await pass(0)
+      await passTime(0)
       // Until the API answers, nothing says the move gave check.
       expect(board.props).toMatchObject({
         fen: 'rnbqkbnr/ppp1pppp/3p4/1B6/4P3/8/PPPP1PPP/RNBQK1NR b - - 0 2',
@@ -716,11 +713,11 @@ describe('GameScreen', () => {
       })
 
       settle(ok(replied))
-      await pass(0)
+      await passTime(0)
       expect(heading()).toHaveTextContent('Maia 800 is thinking')
       expect(board.props!.check).toBe('e8')
 
-      await pass(MINIMUM_THINKING_MS)
+      await passTime(MINIMUM_THINKING_MS)
       expect(board.props).toMatchObject({ fen: replied.fen, check: undefined })
     })
 
@@ -764,11 +761,11 @@ describe('GameScreen', () => {
       fakeTheClock()
 
       playOnBoard('e2', 'e4')
-      await pass(MINIMUM_THINKING_MS + 200)
+      await passTime(MINIMUM_THINKING_MS + 200)
       expect(heading()).toHaveTextContent('Maia 800 is thinking')
 
       settle(ok(COMPUTER_REPLIED_E5))
-      await pass(0)
+      await passTime(0)
 
       expect(heading()).toHaveTextContent('Your move')
       expect(board.props!.fen).toBe(COMPUTER_REPLIED_E5.fen)
@@ -788,7 +785,7 @@ describe('GameScreen', () => {
       fakeTheClock()
 
       playOnBoard('d8', 'h4')
-      await pass(0)
+      await passTime(0)
 
       expect(heading()).toHaveTextContent('You won')
       expect(screen.queryByText('Thinking…')).not.toBeInTheDocument()
@@ -818,13 +815,13 @@ describe('GameScreen', () => {
       fakeTheClock()
 
       playOnBoard('g2', 'g4')
-      await pass(0)
+      await passTime(0)
 
       expect(heading()).toHaveTextContent('Maia 800 is thinking')
       expect(screen.queryByText('Checkmate.')).not.toBeInTheDocument()
       expect(screen.queryByRole('cell', { name: 'Qh4#' })).toBeNull()
 
-      await pass(MINIMUM_THINKING_MS)
+      await passTime(MINIMUM_THINKING_MS)
       expect(heading()).toHaveTextContent('Maia 800 won')
       expect(screen.getByText('Checkmate.')).toBeInTheDocument()
       expect(board.props).toMatchObject({ fen: mated.fen, check: 'e1' })
@@ -913,7 +910,7 @@ describe('GameScreen', () => {
       fakeTheClock()
 
       playOnBoard('e2', 'e4')
-      await pass(0)
+      await passTime(0)
 
       expect(screen.getByRole('alert')).toHaveTextContent(
         'Your move was not sent'
@@ -1157,12 +1154,11 @@ describe('GameScreen', () => {
         [MOVES_PATH]: new Promise<Reply>(resolve => (settle = resolve)),
       })
       await renderGame()
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-      const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+      fakeClock()
 
       try {
         playOnBoard('e2', 'e4')
-        await pass(0)
+        await passTime(0)
         expect(resignControl()).toHaveAttribute('aria-disabled', 'true')
         fireEvent.click(resignControl())
         expect(screen.queryByRole('group', { name: QUESTION })).toBeNull()
@@ -1170,7 +1166,7 @@ describe('GameScreen', () => {
         // The reply is in, and the computer is shown thinking for the rest
         // of the minimum time.
         settle(ok(COMPUTER_REPLIED_E5))
-        await pass(0)
+        await passTime(0)
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
           'Maia 800 is thinking'
         )
@@ -1178,7 +1174,7 @@ describe('GameScreen', () => {
         fireEvent.click(resignControl())
         expect(screen.queryByRole('group', { name: QUESTION })).toBeNull()
 
-        await pass(MINIMUM_THINKING_MS)
+        await passTime(MINIMUM_THINKING_MS)
         expect(resignControl()).not.toHaveAttribute('aria-disabled', 'true')
         expect(resignations(sent)).toEqual([])
       } finally {
@@ -1463,40 +1459,36 @@ describe('GameScreen', () => {
 })
 
 describe('GameScreen: loading the game', () => {
-  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-  const useFakeTimers = () =>
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-
   afterEach(() => {
     vi.useRealTimers()
   })
 
   it('shows "Loading…" only once the game has taken longer than 300 ms', async () => {
-    useFakeTimers()
+    fakeClock()
     let settle!: (reply: Reply) => void
     answer({ [GAME_PATH]: new Promise<Reply>(resolve => (settle = resolve)) })
     renderWithQueries(<GameScreen id={GAME_ID} />)
 
-    await pass(LOADING_DELAY_MS - 1)
+    await passTime(LOADING_DELAY_MS - 1)
     expect(screen.queryByText('Loading…')).toBeNull()
-    await pass(1)
+    await passTime(1)
     expect(screen.getByText('Loading…')).toBeInTheDocument()
 
     settle(ok(game()))
-    await pass(0)
+    await passTime(0)
     expect(screen.getByRole('img', { name: 'Chess board' })).toBeInTheDocument()
     expect(screen.queryByText('Loading…')).toBeNull()
   })
 
   it('shows nothing first when the game loads sooner', async () => {
-    useFakeTimers()
+    fakeClock()
     let settle!: (reply: Reply) => void
     answer({ [GAME_PATH]: new Promise<Reply>(resolve => (settle = resolve)) })
     renderWithQueries(<GameScreen id={GAME_ID} />)
 
-    await pass(LOADING_DELAY_MS - 1)
+    await passTime(LOADING_DELAY_MS - 1)
     settle(ok(game()))
-    await pass(LOADING_DELAY_MS)
+    await passTime(LOADING_DELAY_MS)
 
     expect(screen.getByRole('img', { name: 'Chess board' })).toBeInTheDocument()
     expect(screen.queryByText('Loading…')).toBeNull()
@@ -1555,14 +1547,14 @@ describe('GameScreen: loading the game', () => {
       answer({ [GAME_PATH]: problem(500) })
       renderWithQueries(<GameScreen id={GAME_ID} />)
       await screen.findByRole('alert')
-      useFakeTimers()
+      fakeClock()
 
       answer({ [GAME_PATH]: new Promise<Reply>(() => {}) })
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-      await pass(0)
+      await passTime(0)
       expect(screen.queryByRole('alert')).toBeNull()
       expect(screen.queryByText('Loading…')).toBeNull()
-      await pass(LOADING_DELAY_MS)
+      await passTime(LOADING_DELAY_MS)
       expect(screen.getByText('Loading…')).toBeInTheDocument()
     })
 
@@ -2094,7 +2086,7 @@ describe('GameScreen: a hint', () => {
         [GAME_PATH]: ok(GAME),
         [HINTS_PATH]: problem(503),
       })
-      await renderGame(createQueryClient())
+      await renderGame()
 
       fireEvent.click(control())
 

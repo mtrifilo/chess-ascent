@@ -11,13 +11,13 @@ import {
 // A failure as each kind of request throws it.
 const answered = (status: number, problem: unknown = { status }) =>
   new RequestFailed('a call', status, problem)
-const unreachable = new TypeError('Failed to fetch')
+const fetchFailed = new TypeError('Failed to fetch')
 
 // Every way a request fails that reads the same: the server could not be
 // reached, or it answered with a fault or a status the screen does not
 // expect.
 const FAILURES: [string, unknown][] = [
-  ['the server cannot be reached', unreachable],
+  ['the server cannot be reached', fetchFailed],
   ['the API fails', answered(500)],
   ['the API refuses the request', answered(403)],
   ['something in front of the API answers 503', answered(503, undefined)],

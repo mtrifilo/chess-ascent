@@ -6,8 +6,9 @@ import { reloadPage } from '@/lib/page-load'
 import {
   answer,
   calls,
-  type Reply,
+  problem,
   renderWithQueries,
+  type Reply,
   SIGNED_OUT,
   signedInAs,
   unreachable,
@@ -128,7 +129,7 @@ describe('AppShell', () => {
     }
 
     it.each([
-      ['the API refuses it', () => ({ status: 403, body: { status: 403 } })],
+      ['the API refuses it', () => problem(403)],
       ['the API cannot be reached', unreachable],
     ])(
       'stays signed in and says so in the menu, with no button, when %s',
@@ -149,7 +150,7 @@ describe('AppShell', () => {
     )
 
     it('signs out when Sign out is chosen again and succeeds', async () => {
-      await signOutWith({ status: 500, body: { status: 500 } })
+      await signOutWith(problem(500))
       await screen.findByRole('alert')
 
       answer({ ...signedIn, '/api/auth/sign-out': { status: 204 } })
@@ -159,10 +160,7 @@ describe('AppShell', () => {
     })
 
     it('forgets the failure when the menu closes', async () => {
-      const { trigger } = await signOutWith({
-        status: 500,
-        body: { status: 500 },
-      })
+      const { trigger } = await signOutWith(problem(500))
       await screen.findByRole('alert')
 
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })

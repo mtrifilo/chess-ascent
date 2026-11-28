@@ -57,21 +57,27 @@ import { ResignConfirm } from './resign-confirm'
 // not flash a starting position. A game the player does not have shows the
 // site's not-found page.
 export function GameScreen({ id }: { id: string }) {
-  const { data: game, error, isFetching, refetch } = useGame(id)
+  const { data: game } = useGame(id)
   useNavItemForPage(game ? '/play' : undefined)
   if (game === null) notFound()
-  if (!game) {
-    return (
-      <NotLoaded
-        place="game"
-        error={error}
-        reading={isFetching}
-        onTryAgain={() => void refetch()}
-        className="mx-auto"
-      />
-    )
-  }
+  if (!game) return <GameNotLoaded id={id} />
   return <LoadedGame game={game} />
+}
+
+// The game's read state, in a component of its own, so that once the game
+// has loaded, its reads running again in the background do not render the
+// screen again; both share the game's one cached read.
+function GameNotLoaded({ id }: { id: string }) {
+  const { error, isFetching, refetch } = useGame(id)
+  return (
+    <NotLoaded
+      place="game"
+      error={error}
+      reading={isFetching}
+      onTryAgain={() => void refetch()}
+      className="mx-auto"
+    />
+  )
 }
 
 // A promotion waiting for the player's choice of piece, with the position it
@@ -151,10 +157,9 @@ function LoadedGame({ game }: { game: Game }) {
     : undefined
   // A failed resignation is told while the game is still being played; its
   // way to try again is the confirmation's Resign, and Cancel forgets it.
-  const resignFailure =
-    !finished && resign.isError
-      ? failureMessage('resign', resign.error)
-      : undefined
+  const resignFailure = finished
+    ? undefined
+    : failureMessage('resign', resign.error)
 
   const status = thinking
     ? {
@@ -197,7 +202,7 @@ function LoadedGame({ game }: { game: Game }) {
 
   function cancelResign() {
     if (resignSent.current) return
-    resign.reset()
+    if (resign.isError) resign.reset()
     // The Resign control is back in the page once this returns.
     flushSync(() => setConfirmingResign(false))
     resignControl.current?.focus()

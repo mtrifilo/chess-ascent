@@ -7,12 +7,15 @@ import { reloadPage } from '@/lib/page-load'
 import {
   answer,
   calls,
-  type Reply,
+  passTime,
+  problem,
   renderWithQueries,
+  type Reply,
   routerWith,
   SIGNED_OUT,
   signedInAs,
   unreachable,
+  fakeClock,
 } from '@/lib/test-support'
 
 import { RequireAccount } from './require-account'
@@ -142,33 +145,31 @@ describe('RequireAccount', () => {
       vi.useRealTimers()
     })
 
-    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-
     it('shows "Loading…" once the check has taken longer than 300 ms', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      fakeClock()
       answer({ '/api/auth/me': new Promise<Reply>(() => {}) })
       renderWithQueries(<RequireAccount>My games</RequireAccount>)
 
-      await pass(LOADING_DELAY_MS - 1)
+      await passTime(LOADING_DELAY_MS - 1)
       expect(screen.queryByText('Loading…')).toBeNull()
-      await pass(1)
+      await passTime(1)
       expect(screen.getByText('Loading…')).toBeInTheDocument()
       expect(screen.queryByText('My games')).toBeNull()
     })
 
     it('shows nothing first when the check answers sooner', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      fakeClock()
       let settle!: (reply: Reply) => void
       answer({
         '/api/auth/me': new Promise<Reply>(resolve => (settle = resolve)),
       })
       renderWithQueries(<RequireAccount>My games</RequireAccount>)
 
-      await pass(LOADING_DELAY_MS - 1)
+      await passTime(LOADING_DELAY_MS - 1)
       settle(signedInAs('a@example.com'))
-      await pass(0)
+      await passTime(0)
       expect(screen.getByText('My games')).toBeInTheDocument()
-      await pass(LOADING_DELAY_MS)
+      await passTime(LOADING_DELAY_MS)
       expect(screen.queryByText('Loading…')).toBeNull()
     })
   })
@@ -185,7 +186,7 @@ describe('RequireAccount', () => {
 
     it.each([
       ['the API cannot be reached', unreachable],
-      ['the API fails', () => ({ status: 500, body: { status: 500 } })],
+      ['the API fails', () => problem(500)],
     ])(
       'says the server could not be reached, at once, when %s',
       async (_, reply) => {
@@ -220,16 +221,15 @@ describe('RequireAccount', () => {
       answer({ '/api/auth/me': unreachable() })
       renderWithQueries(<RequireAccount>My games</RequireAccount>)
       await screen.findByRole('alert')
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-      const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+      fakeClock()
 
       answer({ '/api/auth/me': new Promise<Reply>(() => {}) })
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-      await pass(0)
+      await passTime(0)
       expect(screen.queryByRole('alert')).toBeNull()
-      await pass(LOADING_DELAY_MS - 1)
+      await passTime(LOADING_DELAY_MS - 1)
       expect(screen.queryByText('Loading…')).toBeNull()
-      await pass(1)
+      await passTime(1)
       expect(screen.getByText('Loading…')).toBeInTheDocument()
     })
 

@@ -1,8 +1,8 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { useRouter } from 'next/navigation'
 import type { Middleware } from 'openapi-fetch'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 
 import { usePageNavItem } from '@/components/layout/page-nav-item'
 import { api } from '@/lib/api'
@@ -17,6 +17,9 @@ export type Reply = { status: number; body?: unknown }
 export type Sent = { call: string; body: unknown }
 
 export const SIGNED_OUT: Reply = { status: 401, body: { status: 401 } }
+
+// An answer with `status` and the API's problem body for it.
+export const problem = (status: number): Reply => ({ status, body: { status } })
 
 export function signedInAs(email: string): Reply {
   return { status: 200, body: { email } }
@@ -127,4 +130,15 @@ export function fillIn(email: string, password: string, submit: string) {
 // name "Highlighted"; "none" when no page names one.
 export function NamedNavItem() {
   return <output aria-label="Highlighted">{usePageNavItem() ?? 'none'}</output>
+}
+
+// Fakes the clock that timers and Date read, and nothing else: promises and
+// microtasks run as they do in the browser, so requests still settle.
+export function fakeClock() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+}
+
+// Moves the faked clock on by `ms`, and lets React render what that changes.
+export function passTime(ms: number) {
+  return act(() => vi.advanceTimersByTimeAsync(ms))
 }
