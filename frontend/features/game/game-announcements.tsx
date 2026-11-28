@@ -1,7 +1,7 @@
 'use client'
 
 import { opposite } from '@lichess-org/chessground/util'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { Side } from '@/components/chess-board/chess-board'
 
@@ -34,13 +34,15 @@ type Told = {
 // either side, with check, the computer starting to think, the result, and
 // the hint line when it changes. Each is told once: a hint line hidden and
 // shown again in the same position, as the resign confirmation does, is not
-// told again. A game that opens has
-// nothing told about it, not even its moves so far: the screen itself shows
-// those.
+// told again. A game that opens has nothing told about its moves so far,
+// which the screen itself shows, except one that opens on the computer's
+// first move alone, as a new game as Black does: that move is told, as the
+// player has heard of no other.
 //
 // The player's move is told the moment it is sent, from the notation the
 // API listed for it, together with the computer starting to think, as the
-// board shows the move and the screen the thinking at once. When the API
+// board shows the move and the screen the thinking at once; a move that
+// mates, which the notation marks, has no thinking after it. When the API
 // then answers, that move is not told again. Every other move is told when
 // the screen shows it, with the result when it ends the game.
 export function useGameAnnouncements({
@@ -62,13 +64,22 @@ export function useGameAnnouncements({
     latest: undefined,
   })
 
-  const announce = (current: Told, parts: string[]): Told =>
-    parts.length === 0
-      ? current
-      : {
-          ...current,
-          latest: { id: (current.latest?.id ?? 0) + 1, text: parts.join(' ') },
-        }
+  // Told just after the region is in the page, as a region does not read
+  // out what it holds when it first appears.
+  const [firstMove] = useState(() =>
+    playsComputer(game) &&
+    game.playerSide === 'black' &&
+    shownMoves.length === 1
+      ? moveAnnouncement(shownMoves[0].san, 'white')
+      : undefined
+  )
+  useEffect(() => {
+    if (!firstMove) return
+    const later = setTimeout(() =>
+      setTold(current => announce(current, [firstMove]))
+    )
+    return () => clearTimeout(later)
+  }, [firstMove])
 
   // Worked out while rendering, so the announcement is in the same commit
   // as what it describes.
@@ -119,7 +130,7 @@ export function useGameAnnouncements({
       )?.san
       const parts: string[] = []
       if (san) parts.push(moveAnnouncement(san, game.sideToMove))
-      if (playsComputer(game)) {
+      if (playsComputer(game) && !san?.endsWith('#')) {
         parts.push(thinkingAnnouncement(game, opposite(game.sideToMove)))
       }
       setTold(current =>
@@ -137,6 +148,17 @@ export function useGameAnnouncements({
       setTold(current => announce(current, [text]))
     },
   }
+}
+
+// `current` with `parts` as its latest announcement, said together; with
+// nothing to say, `current` as it was.
+function announce(current: Told, parts: string[]): Told {
+  return parts.length === 0
+    ? current
+    : {
+        ...current,
+        latest: { id: (current.latest?.id ?? 0) + 1, text: parts.join(' ') },
+      }
 }
 
 // The side that made `move`. Every game starts from the standard starting

@@ -23,10 +23,13 @@ const UCI_PATTERN = /^[a-h][1-8][a-h][1-8][qrbn]?$/i
 
 // Matches `typed` against `moves`. It forgives only what cannot change which
 // move is meant: spaces around the move, a check or mate mark left out (or
-// added where the move gives none), zeros for the letter O in castling, and
-// letter case where only one listed move fits once case is ignored. So
-// "BXC3" fits both the pawn capture bxc3 and the bishop move Bxc3, and is
-// ambiguous, while "bxc3" and "Bxc3" are each exactly one of them.
+// added where the move gives none), zeros for the letter O in castling, a
+// piece move written with more of its starting square than it needs (Ngf3,
+// Ng1f3 for Nf3), and letter case where only one listed move fits once case
+// is ignored. Case never turns a bishop into a pawn or back, as B and b are
+// the only letters whose case changes the move: "Bxc3" is the bishop's move
+// and "bxc3" the pawn's, each refused when it is not listed, and "BXC3",
+// which could be either, is ambiguous when both are listed.
 export function matchTypedMove(
   typed: string,
   moves: readonly NotatedMove[]
@@ -41,26 +44,51 @@ export function matchTypedMove(
   )
   if (exact.length === 1) return { kind: 'move', uci: exact[0].uci }
 
+  // The move as its letters were typed, when they spell one.
+  const asTyped = parseSan(text)
   const lower = text.toLowerCase()
   const anyCase = moves.filter(
     move =>
-      move.uci.toLowerCase() === lower ||
-      withoutMark(move.san).toLowerCase() === lower
+      (move.uci.toLowerCase() === lower ||
+        withoutMark(move.san).toLowerCase() === lower) &&
+      !(asTyped && !asTyped.castling && pieceOf(move) !== asTyped.piece)
   )
   if (anyCase.length === 1) return { kind: 'move', uci: anyCase[0].uci }
   if (anyCase.length > 1) return { kind: 'ambiguous' }
 
-  // A piece move written without the square or file that the notation adds
-  // when two pieces of a kind can make it, such as Nd2 for Nbd2 and Nfd2.
-  const undistinguished = moves.filter(move => {
-    const san = parseSan(move.san)
-    if (!san || san.castling || !san.piece) return false
-    const written = `${san.piece}${san.capture ? 'x' : ''}${san.square}`
-    return written.toLowerCase() === lower
-  })
-  if (undistinguished.length > 1) return { kind: 'ambiguous' }
+  // A piece move, matched by its piece, capture and square, and by as much
+  // of its starting square as was written: none (Nd2, ambiguous when both
+  // knights can go there), a file or rank (Ngf3), or all of it (Ng1f3).
+  const reading = asTyped ?? parseSan(text, true)
+  if (reading && !reading.castling && reading.piece) {
+    const fits = moves.filter(move => {
+      const listed = parseSan(move.san)
+      return (
+        listed !== undefined &&
+        !listed.castling &&
+        listed.piece === reading.piece &&
+        listed.capture === reading.capture &&
+        listed.square === reading.square &&
+        startsFrom(move.uci, reading.from)
+      )
+    })
+    if (fits.length === 1) return { kind: 'move', uci: fits[0].uci }
+    if (fits.length > 1) return { kind: 'ambiguous' }
+  }
 
-  return parseSan(text, true) || UCI_PATTERN.test(text)
+  return reading || UCI_PATTERN.test(text)
     ? { kind: 'notLegal' }
     : { kind: 'notAMove' }
+}
+
+// The piece letter of a listed move, or undefined for a pawn or castling.
+function pieceOf(move: NotatedMove) {
+  const listed = parseSan(move.san)
+  return listed && !listed.castling ? listed.piece : undefined
+}
+
+// Whether the move `uci` leaves a square that `from` describes: any square
+// when it is empty, else the file, the rank or the whole square written.
+function startsFrom(uci: string, from: string): boolean {
+  return [...from].every(part => uci.slice(0, 2).includes(part))
 }

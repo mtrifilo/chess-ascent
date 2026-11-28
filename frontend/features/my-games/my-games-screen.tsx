@@ -234,7 +234,7 @@ function GameList({
 // move 6, 26 Nov 2026".
 function linkName(action: string, text: GameRowText): string {
   return [action, text.opponent, text.colour, text.result, text.date, text.hint]
-    .filter(part => part !== undefined)
+    .filter(part => part)
     .join(', ')
 }
 

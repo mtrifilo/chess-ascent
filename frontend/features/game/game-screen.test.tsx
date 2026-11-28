@@ -2261,13 +2261,90 @@ describe('GameScreen: playing without a pointer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Play move' }))
     await waitFor(() => expect(sentMoves(sent)).toHaveLength(1))
     expect(sentMoves(sent)[0]).toEqual({ uci: 'g1f3', halfMoveNumber: 1 })
+  })
 
-    answer({ [GAME_PATH]: ok(COMPUTER_REPLIED_E5) })
-    await waitFor(() => expect(heading()).toHaveTextContent('Your move'))
+  // 1. e4 e5 2. Nf3 Nc6, the computer's answer to a second move.
+  const AFTER_NF3_NC6 = computerGame({
+    fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+    moves: [
+      ...AFTER_E4_E5.moves,
+      move(3, 'g1f3', 'Nf3'),
+      move(4, 'b8c6', 'Nc6'),
+    ],
+    legalMoves: { f1: ['c4'] },
+    legalMovesWithNotation: [{ uci: 'f1c4', san: 'Bc4' }],
+  })
+
+  // Answers each move request with the next of `replies`.
+  function inTurn(...replies: (Reply | (() => Promise<Reply>))[]) {
+    return () => {
+      const reply = replies.shift()!
+      return typeof reply === 'function' ? reply() : reply
+    }
+  }
+
+  it('takes focus back after a typed move, and not after a move on the board', async () => {
+    answer({
+      [GAME_PATH]: ok(computerGame()),
+      [MOVES_PATH]: inTurn(ok(COMPUTER_REPLIED_E5), ok(AFTER_NF3_NC6)),
+    })
+    await renderGame()
+    fakeTheClock()
+    field().focus()
+    type('e4')
+    pressEnter()
+    await pass(0)
+    await pass(MINIMUM_THINKING_MS)
+    expect(field()).toHaveFocus()
+
+    // A press on the board, which cannot take focus, leaves it on the page.
+    act(() => field().blur())
     playOnBoard('g1', 'f3')
-    await waitFor(() =>
-      expect(heading()).toHaveTextContent('Maia 800 is thinking')
-    )
+    await pass(0)
+    await pass(MINIMUM_THINKING_MS)
+
+    expect(heading()).toHaveTextContent('Your move')
+    expect(field()).not.toHaveFocus()
+  })
+
+  it('leaves focus where the player put it while the computer thought', async () => {
+    answer({
+      [GAME_PATH]: ok(computerGame()),
+      [MOVES_PATH]: ok(COMPUTER_REPLIED_E5),
+    })
+    await renderGame()
+    fakeTheClock()
+    field().focus()
+    type('e4')
+    pressEnter()
+    await pass(0)
+    const flip = screen.getByRole('button', { name: 'Flip board' })
+    act(() => flip.focus())
+
+    await pass(MINIMUM_THINKING_MS)
+
+    expect(heading()).toHaveTextContent('Your move')
+    expect(flip).toHaveFocus()
+  })
+
+  it('takes focus back after "Try again" sends a typed move that failed', async () => {
+    answer({
+      [GAME_PATH]: ok(computerGame()),
+      [MOVES_PATH]: inTurn(unreachable, ok(COMPUTER_REPLIED_E5)),
+    })
+    await renderGame()
+    field().focus()
+    type('e4')
+    pressEnter()
+    const tryAgain = await screen.findByRole('button', { name: 'Try again' })
+    fakeTheClock()
+
+    fireEvent.click(tryAgain)
+    await pass(0)
+    await pass(MINIMUM_THINKING_MS)
+
+    expect(heading()).toHaveTextContent('Your move')
+    expect(field()).toHaveFocus()
   })
 
   it('says why a move is not sent, under the field and to a screen reader, and sends nothing', async () => {
@@ -2303,9 +2380,14 @@ describe('GameScreen: playing without a pointer', () => {
       expect(announced()).toBe(message)
       expect(field()).toHaveValue(typed)
     }
-    // The same message twice is announced twice.
+    // The same message twice is announced twice: it is put into the
+    // region afresh.
+    const before = region().firstElementChild
     pressEnter()
-    expect(region().querySelectorAll('p')).toHaveLength(1)
+    expect(region().firstElementChild).not.toBe(before)
+    expect(announced()).toBe(
+      'More than one piece can make that move. Add the square it starts on, as in e2e4.'
+    )
 
     // Typing again takes the message away.
     type('e4!')
@@ -2363,6 +2445,72 @@ describe('GameScreen: playing without a pointer', () => {
 
       await pass(MINIMUM_THINKING_MS)
       expect(announced()).toBe('Black: bishop to b4. Check.')
+    })
+
+    it("the computer's first move when a game as Black opens on it alone", async () => {
+      answer({
+        [GAME_PATH]: ok({
+          ...AFTER_E4,
+          playerSide: 'black',
+          opponent: MAIA_800,
+        }),
+      })
+      await renderGame()
+
+      await waitFor(() => expect(announced()).toBe('White: pawn to e4.'))
+    })
+
+    it('no thinking after a move that mates, then the result', async () => {
+      const said: string[] = []
+      answer({
+        [GAME_PATH]: ok(
+          computerGame({
+            fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
+            moves: [
+              move(1, 'e2e4', 'e4'),
+              move(2, 'e7e5', 'e5'),
+              move(3, 'f1c4', 'Bc4'),
+              move(4, 'b8c6', 'Nc6'),
+              move(5, 'd1h5', 'Qh5'),
+              move(6, 'g8f6', 'Nf6'),
+            ],
+            legalMoves: { h5: ['f7'] },
+            legalMovesWithNotation: [{ uci: 'h5f7', san: 'Qxf7#' }],
+          })
+        ),
+        [MOVES_PATH]: ok(
+          computerGame({
+            fen: 'r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4',
+            sideToMove: 'black',
+            status: 'finished',
+            result: 'whiteWins',
+            endReason: 'checkmate',
+            moves: [
+              move(1, 'e2e4', 'e4'),
+              move(2, 'e7e5', 'e5'),
+              move(3, 'f1c4', 'Bc4'),
+              move(4, 'b8c6', 'Nc6'),
+              move(5, 'd1h5', 'Qh5'),
+              move(6, 'g8f6', 'Nf6'),
+              move(7, 'h5f7', 'Qxf7#'),
+            ],
+            legalMoves: {},
+            legalMovesWithNotation: [],
+          })
+        ),
+      })
+      await renderGame()
+      const listening = new MutationObserver(() => {
+        if (announced()) said.push(announced()!)
+      })
+      listening.observe(region(), { childList: true, subtree: true })
+
+      type('Qxf7')
+      pressEnter()
+
+      await waitFor(() => expect(heading()).toHaveTextContent('You won'))
+      listening.disconnect()
+      expect(said).toEqual(['White: queen takes on f7.', 'You won. Checkmate.'])
     })
 
     it('the reply and the result together when the reply mates, with focus on the result', async () => {

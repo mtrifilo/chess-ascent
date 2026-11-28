@@ -10,15 +10,20 @@ export type SanMove =
       castling?: undefined
       // Absent for a pawn.
       piece: PieceLetter | undefined
+      // The file, rank or square written before the destination, as in
+      // "Nbd2", "exd5" or "Ng1f3"; empty when there is none.
+      from: string
       capture: boolean
       square: string
       promotion: PieceLetter | undefined
     }
 
-// The piece letter, the file or square that tells two such pieces apart,
-// the capture mark, the square the piece arrives on, and the piece a pawn
-// becomes.
-const MOVE = /^([KQRBN])?([a-h]?[1-8]?)(x)?([a-h][1-8])(?:=([QRBN]))?$/
+// A pawn move: the file it leaves when it captures, the capture mark, the
+// square it arrives on and the piece it becomes, as in "exd8=Q".
+const PAWN_MOVE = /^(?:([a-h])(x))?([a-h][1-8])(?:=([QRBN]))?$/
+// A piece move: its letter, any file, rank or square that tells two such
+// pieces apart, the capture mark and the square, as in "Nbxd2".
+const PIECE_MOVE = /^([KQRBN])([a-h]?[1-8]?)(x)?([a-h][1-8])$/
 
 // A move with its check or mate mark taken off.
 export function withoutMark(san: string): string {
@@ -26,8 +31,9 @@ export function withoutMark(san: string): string {
 }
 
 // Reads `text` as a move in standard algebraic notation, with or without a
-// check or mate mark, or gives undefined when it is not written as one. With
-// `ignoreCase`, letters may be in either case.
+// check or mate mark, or gives undefined when it is not written as one.
+// With `ignoreCase`, letters may be in either case; a text that reads both
+// as a pawn move and as a piece move, such as "BXC3", reads as the pawn's.
 export function parseSan(
   text: string,
   ignoreCase = false
@@ -37,17 +43,28 @@ export function parseSan(
   if (castling === 'O-O') return { castling: 'kingside' }
   if (castling === 'O-O-O') return { castling: 'queenside' }
 
-  const parts = (ignoreCase ? new RegExp(MOVE.source, 'i') : MOVE).exec(san)
-  if (!parts) return undefined
-  const [, piece, from, capture, square, promotion] = parts
-  // Only a pawn promotes, and a pawn is told apart by its file alone, which
-  // it is written with only when it captures.
-  const writtenAsPawn = from === '' || (/^[a-h]$/i.test(from) && !!capture)
-  if (piece ? promotion : !writtenAsPawn) return undefined
-  return {
-    piece: piece?.toUpperCase() as PieceLetter | undefined,
-    capture: !!capture,
-    square: square.toLowerCase(),
-    promotion: promotion?.toUpperCase() as PieceLetter | undefined,
+  const flags = ignoreCase ? 'i' : ''
+  const pawn = new RegExp(PAWN_MOVE.source, flags).exec(san)
+  if (pawn) {
+    const [, file, capture, square, promotion] = pawn
+    return {
+      piece: undefined,
+      from: file?.toLowerCase() ?? '',
+      capture: !!capture,
+      square: square.toLowerCase(),
+      promotion: promotion?.toUpperCase() as PieceLetter | undefined,
+    }
   }
+  const piece = new RegExp(PIECE_MOVE.source, flags).exec(san)
+  if (piece) {
+    const [, letter, from, capture, square] = piece
+    return {
+      piece: letter.toUpperCase() as PieceLetter,
+      from: from.toLowerCase(),
+      capture: !!capture,
+      square: square.toLowerCase(),
+      promotion: undefined,
+    }
+  }
+  return undefined
 }

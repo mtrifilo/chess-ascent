@@ -159,6 +159,29 @@ describe('MoveList', () => {
     expect(onSelect).toHaveBeenCalledWith(4)
   })
 
+  it('names each move button with its number and side, so moves written alike are told apart', () => {
+    const shuffle = [
+      move(1, 'g1f3', 'Nf3'),
+      move(2, 'g8f6', 'Nf6'),
+      move(3, 'f3g1', 'Ng1'),
+      move(4, 'f6g8', 'Ng8'),
+      move(5, 'g1f3', 'Nf3'),
+    ]
+    render(<MoveList moves={shuffle} onSelect={() => {}} />)
+
+    expect(
+      screen
+        .getAllByRole('button')
+        .map(button => button.getAttribute('aria-label'))
+    ).toEqual([
+      '1. White Nf3',
+      '1. Black Nf6',
+      '2. White Ng1',
+      '2. Black Ng8',
+      '3. White Nf3',
+    ])
+  })
+
   it('has no buttons when nothing is told of a click', () => {
     render(<MoveList moves={OPENING} />)
 

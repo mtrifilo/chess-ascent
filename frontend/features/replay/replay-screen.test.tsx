@@ -182,11 +182,15 @@ describe('ReplayScreen', () => {
     renderReplay()
     const list = screen.getByRole('table')
 
-    fireEvent.click(within(list).getByRole('button', { name: 'O-O-O' }))
+    fireEvent.click(
+      within(list).getByRole('button', { name: '6. Black O-O-O' })
+    )
     expectStep(12)
-    fireEvent.click(within(list).getByRole('button', { name: 'e4' }))
+    fireEvent.click(within(list).getByRole('button', { name: '1. White e4' }))
     expectStep(1)
-    fireEvent.click(within(list).getByRole('button', { name: 'bxa1=N' }))
+    fireEvent.click(
+      within(list).getByRole('button', { name: '11. Black bxa1=N' })
+    )
     expectStep(22)
   })
 

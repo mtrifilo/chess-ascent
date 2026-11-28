@@ -42,6 +42,9 @@ export function game(overrides: Partial<Game> = {}): Game {
     ],
     hintCount: 0,
     lastActivityAt: '2026-11-25T18:30:00+00:00',
+    // A game given other legal moves has no notation for them unless it is
+    // given too, rather than the starting position's.
+    ...(overrides.legalMoves && { legalMovesWithNotation: [] }),
     ...overrides,
   }
 }

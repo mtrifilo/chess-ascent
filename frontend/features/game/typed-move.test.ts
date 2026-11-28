@@ -88,6 +88,28 @@ describe('matchTypedMove', () => {
     })
   })
 
+  it('never lets letter case turn a bishop move into a pawn capture, or back', () => {
+    const pawnOnly = PAWN_OR_BISHOP.filter(move => move.uci === 'b2c3')
+    const bishopOnly = PAWN_OR_BISHOP.filter(move => move.uci === 'd2c3')
+
+    expect(matchTypedMove('Bxc3', pawnOnly)).toEqual({ kind: 'notLegal' })
+    expect(matchTypedMove('bxc3', bishopOnly)).toEqual({ kind: 'notLegal' })
+    // In capitals, which mean neither, it is the one listed move.
+    expect(matchTypedMove('BXC3', pawnOnly)).toEqual(played('b2c3'))
+    expect(matchTypedMove('BXC3', bishopOnly)).toEqual(played('d2c3'))
+  })
+
+  it('accepts a piece move written with more of its starting square than it needs', () => {
+    expect(matchTypedMove('Nbc3', MIDDLEGAME)).toEqual(played('b1c3'))
+    expect(matchTypedMove('Nb1c3', MIDDLEGAME)).toEqual(played('b1c3'))
+    expect(matchTypedMove('Nf3d2', MIDDLEGAME)).toEqual(played('f3d2'))
+    expect(matchTypedMove('Bf1b5+', MIDDLEGAME)).toEqual(played('f1b5'))
+    expect(matchTypedMove('nb1c3', MIDDLEGAME)).toEqual(played('b1c3'))
+    // A starting square no such piece stands on is no listed move.
+    expect(matchTypedMove('Ngc3', MIDDLEGAME)).toEqual({ kind: 'notLegal' })
+    expect(matchTypedMove('Nb1xc3', MIDDLEGAME)).toEqual({ kind: 'notLegal' })
+  })
+
   it('calls a move ambiguous when it leaves out the square that tells two pieces apart', () => {
     expect(matchTypedMove('Nd2', MIDDLEGAME)).toEqual({ kind: 'ambiguous' })
     expect(matchTypedMove('nd2', MIDDLEGAME)).toEqual({ kind: 'ambiguous' })

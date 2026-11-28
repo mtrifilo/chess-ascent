@@ -17,39 +17,67 @@ import { expect, test, type Page } from '@playwright/test'
 const email = `e2e-keys-${Date.now()}-${Math.random().toString(36).slice(2, 10)}@example.com`
 const password = 'Keyboard-test-1' // gitleaks:allow (made up for this test)
 
-// Each route and state is checked by axe, and the test fails on any critical
-// violation. Serious ones are reported, in the run's output and with the
-// test, each named by its rule, the state it was found in and the elements;
-// they are known, and wait on decisions about the approved colours.
+// One violation axe reports, as its builder types it.
+type Result = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'][number]
+
+// The one serious violation the approved colours cause: the paper label on
+// the orange primary button measures 3.71:1, under the 4.5:1 that text of
+// its size needs. Changing either colour is the owner's decision.
+const PRIMARY_LABEL = { fgColor: '#f4f1ea', bgColor: '#d2541b' }
+
+function isPrimaryLabelContrast(violation: Result): boolean {
+  return (
+    violation.id === 'color-contrast' &&
+    violation.nodes.every(node =>
+      node.any.some(
+        check =>
+          check.data?.fgColor === PRIMARY_LABEL.fgColor &&
+          check.data?.bgColor === PRIMARY_LABEL.bgColor
+      )
+    )
+  )
+}
+
+// Each route and state is checked by axe. The test fails on any critical or
+// serious violation but the primary button's label contrast above, which is
+// reported, in the run's output and with the test, with the state it was
+// found in and the elements.
 async function checkAccessibility(page: Page, state: string) {
   const { violations } = await new AxeBuilder({ page })
     // The development server's own overlay, which a build does not have.
     .exclude('nextjs-portal')
     .analyze()
-  for (const violation of violations.filter(v => v.impact === 'serious')) {
-    const elements = violation.nodes.map(node => node.target.join(' '))
-    const description = `${state}: ${violation.id}, ${violation.help}: ${elements.join(', ')}`
+  const describe = (violation: Result) =>
+    `${state}: ${violation.id}, ${violation.help}: ${violation.nodes
+      .map(node => node.target.join(' '))
+      .join(', ')}`
+  for (const violation of violations.filter(isPrimaryLabelContrast)) {
     test.info().annotations.push({
-      type: 'serious accessibility violation',
-      description,
+      type: 'known serious accessibility violation',
+      description: describe(violation),
     })
-    console.log(`Serious accessibility violation ${description}`)
+    console.log(`Known serious accessibility violation ${describe(violation)}`)
   }
   expect(
     violations
-      .filter(violation => violation.impact === 'critical')
-      .map(violation => `${violation.id}: ${violation.help}`),
-    `critical violations ${state}`
+      .filter(
+        violation =>
+          violation.impact === 'critical' ||
+          (violation.impact === 'serious' && !isPrimaryLabelContrast(violation))
+      )
+      .map(describe),
+    `critical or serious violations ${state}`
   ).toEqual([])
 }
 
-// Presses Tab until the element with focus has `name`, as a person would
-// read it; fails after a page's worth of presses. Focus is read from the
-// document rather than with `:focus`, which also matches the development
-// server's overlay when its button has focus inside its shadow root.
-async function tabTo(page: Page, name: string | RegExp) {
+// Presses Tab (or, `backwards`, Shift+Tab) until the element with focus has
+// `name`, as a person would read it; fails after a page's worth of presses.
+// Focus is read from the document rather than with `:focus`, which also
+// matches the development server's overlay when its button has focus inside
+// its shadow root.
+async function tabTo(page: Page, name: string | RegExp, backwards = false) {
   for (let presses = 0; presses < 40; presses++) {
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(backwards ? 'Shift+Tab' : 'Tab')
     const label = await page.evaluate(() => {
       const element = document.activeElement
       if (!element) return ''
@@ -210,10 +238,7 @@ test('a game played from the keyboard alone, every route checked by axe', async 
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Resign' })).toBeFocused()
 
-  // Back past Hint and Play move to the field.
-  for (let presses = 0; presses < 3; presses++) {
-    await page.keyboard.press('Shift+Tab')
-  }
+  await tabTo(page, 'Type a move', true)
   await expect(field).toBeFocused()
   await play(
     'Nf3',
@@ -231,10 +256,9 @@ test('a game played from the keyboard alone, every route checked by axe', async 
     'Black: pawn takes on b2.'
   )
 
-  // Away to My games, back past the account menu, which lists the game,
-  // and back by Resume.
-  await page.keyboard.press('Shift+Tab')
-  await page.keyboard.press('Shift+Tab')
+  // Back to My games in the top bar, which lists the game, and back to the
+  // game by Resume.
+  await tabTo(page, 'My games', true)
   await expect(page.getByRole('link', { name: 'My games' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Unfinished' })).toBeVisible()
@@ -288,7 +312,7 @@ test('a game played from the keyboard alone, every route checked by axe', async 
   await expect(result).toBeFocused()
   await expect(page.getByText('Checkmate.', { exact: true })).toBeVisible()
   expect(await announced(page)).toEqual([
-    'White: bishop takes on f7. Maia 800 is thinking.',
+    'White: bishop takes on f7.',
     'You won. Checkmate.',
   ])
   await expect(field).toHaveCount(0)
@@ -314,7 +338,7 @@ test('a game played from the keyboard alone, every route checked by axe', async 
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
   await expect(marked).toHaveText('Nf3')
-  await tabTo(page, 'O-O')
+  await tabTo(page, '4. White O-O')
   await page.keyboard.press('Enter')
   await expect(marked).toHaveText('O-O')
   await expectNoPointerPresses(page)
