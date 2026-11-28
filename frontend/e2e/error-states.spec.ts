@@ -9,12 +9,15 @@ import {
 
 // The error states and the loading state, reached from the keyboard alone:
 // each is checked by axe, and where it has an action, Tab reaches it and
-// shows the focus ring. Every message the app words is reached once. Not
-// reached here: a failure of My games' second page, one list failing while
-// the other loads, and "Loading…" while the session check or a game loads,
-// which show the same alert and the same "Loading…" in another place. A failure is made by the test, which answers the
-// request as a server that cannot be reached would, or with a body the game
-// screen cannot draw. The computer plays the first legal move in ordinal
+// shows the focus ring. Each place's failure message is reached once, for a
+// server that cannot be reached. Not reached here, as each shows an alert or
+// a "Loading…" already checked, in another place or with another line: a
+// failure of My games' second page, one list failing while the other loads,
+// "Loading…" while the session check or a game loads, and the computer
+// opponent being unavailable (a 503 when starting a game or sending a
+// move). A failure is made by the test, which answers the request as a
+// server that cannot be reached would, or with a body the game screen
+// cannot draw. The computer plays the first legal move in ordinal
 // order of its coordinates (playwright.config.ts), so its reply to 1. e4 is
 // 1... a5, and with no hint engine here a hint fails on its own.
 
@@ -121,14 +124,21 @@ test('each error message and "Loading…", from the keyboard, checked by axe', a
   await page.keyboard.press('Enter')
   await expect(page.getByText('No games yet.')).toBeVisible()
 
-  // "Loading…", while My games' lists are held until the check is done.
+  // "Loading…", while My games' lists are held until the check is done. The
+  // check waits for a list to be asked for, as the session check before it
+  // shows a "Loading…" of its own.
   let release!: () => void
   const held = new Promise<void>(resolve => (release = resolve))
+  let asked!: () => void
+  const requested = new Promise<void>(resolve => (asked = resolve))
   restore = await failing(page, 'GET', '/api/games', async route => {
+    asked()
     await held
     await route.continue()
   })
   await page.goto('/games')
+  await requested
+  await expect(page.getByRole('heading', { name: 'My games' })).toBeVisible()
   await expect(page.getByText('Loading…')).toBeVisible()
   await checkAccessibility(page, 'while My games loads')
   await expect(page.getByText('Loading…')).toBeVisible()
@@ -214,7 +224,11 @@ test('each error message and "Loading…", from the keyboard, checked by axe', a
   // it out of the menu changes where the approved message shows.
   await checkAccessibility(page, 'in the account menu, still signed in', [
     { rule: 'aria-hidden-focus', elements: /^<(header|main)\b/ },
-    { rule: 'aria-required-children', elements: /^<div[^>]* role="menu"/ },
+    {
+      rule: 'aria-required-children',
+      elements: /^<div[^>]* role="menu"/,
+      because: /not allowed: \[role=alert\]$/m,
+    },
   ])
   await page.keyboard.press('Escape')
   await restore()

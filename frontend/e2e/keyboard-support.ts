@@ -26,9 +26,14 @@ function isPrimaryLabelContrast(violation: Result): boolean {
   )
 }
 
-// A violation a state expects, waiting on a decision: its rule, and the
-// elements it is found on, by their HTML.
-export type KnownViolation = { rule: string; elements: RegExp }
+// A violation a state expects, waiting on a decision: its rule, the
+// elements it is found on, by their HTML, and where a rule fails for more
+// than one reason, the reason, by axe's summary of each element's failure.
+export type KnownViolation = {
+  rule: string
+  elements: RegExp
+  because?: RegExp
+}
 
 // Each route and state is checked by axe, once anything animating, such as
 // a menu fading in, has finished. The test fails on any critical or serious
@@ -45,9 +50,16 @@ export async function checkAccessibility(
   await page.evaluate(() =>
     Promise.all(document.getAnimations().map(animation => animation.finished))
   )
-  const matches = (violation: Result, { rule, elements }: KnownViolation) =>
+  const matches = (
+    violation: Result,
+    { rule, elements, because }: KnownViolation
+  ) =>
     violation.id === rule &&
-    violation.nodes.every(node => elements.test(node.html))
+    violation.nodes.every(
+      node =>
+        elements.test(node.html) &&
+        (!because || because.test(node.failureSummary ?? ''))
+    )
   const isKnown = (violation: Result) =>
     isPrimaryLabelContrast(violation) ||
     known.some(expected => matches(violation, expected))
