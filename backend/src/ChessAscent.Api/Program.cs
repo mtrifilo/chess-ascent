@@ -28,10 +28,10 @@ using ChessAscent.Api.Web.Security;
 //     to the outside world: the database (EF Core in JPA's place) and the
 //     chess engines, which run as child processes. It implements the
 //     interfaces that Application/ declares.
-// Dependencies point inwards. Web/ and Infrastructure/ use Application/ and
-// Domain/; Application/ uses Domain/; Domain/ uses none of the other three.
-// Web/ and Infrastructure/ do not use each other: this file, which
-// registers every service, is the one place that sees all four.
+// Dependencies point inwards: Web/ and Infrastructure/ use Application/ and
+// Domain/, Application/ uses Domain/, and Web/ and Infrastructure/ do not
+// use each other. This file stands outside the four: it registers every
+// service, so it uses all of them.
 //
 // Two differences from Java. A namespace is not tied to a directory as a
 // package is; this project names each namespace after its folder
@@ -39,8 +39,8 @@ using ChessAscent.Api.Web.Security;
 // folders are one project, so one assembly, not four Maven modules: the
 // compiler accepts a reference in any direction, and `internal` (visible
 // anywhere in the assembly, wider than package-private) spans all of them.
-// The direction is a convention that the build does not check, and a few
-// files break it: the game endpoints, for one, call the store directly.
+// The direction is a convention that the build does not check, and not
+// every file follows it.
 
 // LEARN: This file has no class and no `static void Main`. C# allows one file
 // per application to hold "top-level statements": the compiler wraps them in
