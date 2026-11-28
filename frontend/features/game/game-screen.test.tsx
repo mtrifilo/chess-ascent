@@ -2063,7 +2063,7 @@ describe('GameScreen: a hint', () => {
       const sent = answer({ [GAME_PATH]: ok(GAME), [HINTS_PATH]: ok(HINT) })
       fireEvent.click(control())
 
-      await screen.findByText(PIECE_TEXT)
+      await screen.findByText(PIECE_TEXT, SHOWN)
       expect(sentHints(sent)).toHaveLength(1)
       expect(screen.queryByRole('alert')).toBeNull()
     })
@@ -2325,6 +2325,31 @@ describe('GameScreen: playing without a pointer', () => {
 
     expect(heading()).toHaveTextContent('Your move')
     expect(flip).toHaveFocus()
+  })
+
+  it('shows the failed-move alert for a typed move that was not sent, told once, and none of its own messages', async () => {
+    answer({
+      [GAME_PATH]: ok(computerGame()),
+      [MOVES_PATH]: unreachable,
+    })
+    await renderGame()
+    const said: string[] = []
+    const listening = new MutationObserver(() => {
+      if (announced()) said.push(announced()!)
+    })
+    listening.observe(region(), { childList: true, subtree: true })
+
+    type('e4')
+    pressEnter()
+
+    const alert = await screen.findByRole('alert')
+    listening.disconnect()
+    expect(alert).toHaveTextContent('Your move was not sent')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    // The alert announces the failure itself; the region adds nothing.
+    expect(said).toEqual(['White: pawn to e4. Maia 800 is thinking.'])
+    expect(field()).not.toHaveAttribute('aria-invalid')
+    expect(field()).toHaveAccessibleDescription('For example e4, Nf3 or e2e4.')
   })
 
   it('takes focus back after "Try again" sends a typed move that failed', async () => {

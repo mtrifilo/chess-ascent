@@ -50,11 +50,9 @@ export function matchTypedMove(
   const samePiece = (move: NotatedMove) =>
     bishop === undefined || (pieceOf(move) === 'B') === bishop
   const lower = text.toLowerCase()
-  // Every move the text fits in some reading, each once, starting with any
-  // it matches exactly, as listed.
-  const fits = new Set<NotatedMove>(
-    moves.filter(move => move.uci === text || withoutMark(move.san) === text)
-  )
+  // Every move the text fits in some reading, each once. A move written
+  // exactly as listed is found by the first reading below.
+  const fits = new Set<NotatedMove>()
 
   // UCI form, by its squares alone, and notation as listed, held to the
   // piece the first letter names.
