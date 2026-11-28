@@ -3,7 +3,7 @@
 import { opposite } from '@lichess-org/chessground/util'
 import { ArrowUpDownIcon } from 'lucide-react'
 import { notFound } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import {
@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 
 import { useComputerThinking } from './computer-thinking'
 import { TEXT_CONTROL_CLASS } from './controls'
+import { AnnouncementRegion, useGameAnnouncements } from './game-announcements'
 import { useGame, usePlayMove, useResign } from './game-api'
 import {
   checkSquare,
@@ -41,6 +42,7 @@ import {
 import { GameStatus } from './game-status'
 import { useHint } from './hint'
 import { HintUsed } from './hint-used'
+import { MoveField } from './move-field'
 import { MoveList } from './move-list'
 import { NewGameLink } from './new-game-link'
 import { PlayerBar } from './player-bar'
@@ -89,6 +91,10 @@ type PendingPromotion = {
   fen: string
 }
 
+// Where a move came from: the board, the move field, or the alert's "Try
+// again", which sends the same move again.
+type MoveSource = 'board' | 'field' | 'retry'
+
 function LoadedGame({ game }: { game: Game }) {
   const playMove = usePlayMove(game.id)
   const [flipped, setFlipped] = useState(false)
@@ -98,6 +104,10 @@ function LoadedGame({ game }: { game: Game }) {
   const [boardKey, setBoardKey] = useState(0)
   const [pending, setPending] = useState<PendingPromotion>()
   const [confirmingResign, setConfirmingResign] = useState(false)
+  // Whether the move field takes focus when it shows again: it does after a
+  // move typed there, so the next one can be typed straight away, and not
+  // after a move on the board.
+  const [refocusField, setRefocusField] = useState(false)
   const resignControl = useRef<HTMLButtonElement>(null)
   // Set at the press itself, as the mutation reports itself pending only
   // after React has rendered again, which a second press can come before.
@@ -119,6 +129,8 @@ function LoadedGame({ game }: { game: Game }) {
     check: checkSquare(game.fen, game.moves),
   }
   const finished = !isThinking && game.status === 'finished'
+  // A game that ends while the screen shows it moves focus to its result.
+  const [finishedAtOpen] = useState(finished)
   // A move on its way, or the computer's reply to one, holds the board and
   // keeps the game from being resigned until it is shown.
   const moveUnderway = isThinking || playMove.isPending
@@ -147,6 +159,13 @@ function LoadedGame({ game }: { game: Game }) {
   // them, a hint is kept but not shown, as the confirmation is drawn without
   // one; Cancel shows it again.
   const hint = useHint(game, playersTurn && !confirmingResign)
+  const hintLine = hint.shown && hintText(hint.shown)
+  const announcements = useGameAnnouncements({
+    game,
+    shownMoves: shown.moves,
+    finished,
+    hint: hintLine,
+  })
   const hintUsed = hintUsedText(game)
   const failedMove =
     !finished && playMove.isError && playMove.variables.fen === game.fen
@@ -170,12 +189,10 @@ function LoadedGame({ game }: { game: Game }) {
         title: 'Your move',
         detail: promotion
           ? `Choose a piece for the pawn on ${promotion.move.to}.`
-          : hint.shown
-            ? hintText(hint.shown)
-            : toMoveText(game.sideToMove, moveNumber(game.fen)),
+          : (hintLine ?? toMoveText(game.sideToMove, moveNumber(game.fen))),
       }
 
-  function send(uci: string) {
+  function send(uci: string, source: MoveSource) {
     const resetBoard = () => setBoardKey(key => key + 1)
     if (resignSent.current) {
       resetBoard()
@@ -183,8 +200,11 @@ function LoadedGame({ game }: { game: Game }) {
     }
     // A move refused above was not sent, so the hint stays.
     hint.clear()
+    if (source !== 'retry') setRefocusField(source === 'field')
+    const halfMoveNumber = nextHalfMoveNumber(game)
+    announcements.moveSent(uci, halfMoveNumber)
     playMove.mutate(
-      { uci, halfMoveNumber: nextHalfMoveNumber(game), fen: game.fen },
+      { uci, halfMoveNumber, fen: game.fen },
       {
         onSuccess: outcome => {
           if (outcome === 'reloaded') resetBoard()
@@ -211,7 +231,7 @@ function LoadedGame({ game }: { game: Game }) {
   function onMove(move: BoardMove) {
     const pieces = promotionChoices(game, move)
     if (pieces) setPending({ move, pieces, fen: game.fen })
-    else send(toUci(move))
+    else send(toUci(move), 'board')
   }
 
   return (
@@ -250,7 +270,7 @@ function LoadedGame({ game }: { game: Game }) {
                 // dropped with the game if it does not.
                 if (resignSent.current) return
                 setPending(undefined)
-                send(toUci(promotion.move, piece))
+                send(toUci(promotion.move, piece), 'board')
               }}
             />
           )}
@@ -262,12 +282,25 @@ function LoadedGame({ game }: { game: Game }) {
         />
       </div>
       <div className="flex flex-col gap-3 pt-4 md:w-90 md:shrink-0 md:gap-4 md:rounded-md md:border md:bg-card md:p-4">
-        {finished ? <ResultPanel game={game} /> : <GameStatus {...status} />}
+        {finished ? (
+          <ResultPanel game={game} takeFocus={!finishedAtOpen} />
+        ) : (
+          <GameStatus {...status} />
+        )}
+        {/* Directly under the status line, whenever the player may move. */}
+        {playersTurn && (
+          <MoveField
+            moves={game.legalMovesWithNotation}
+            takeFocus={refocusField}
+            onPlay={uci => send(uci, 'field')}
+            onRefused={announcements.say}
+          />
+        )}
         {hintUsed && <HintUsed className="self-start">{hintUsed}</HintUsed>}
         {failedMove && moveFailure && (
           <FailureAlert
             message={moveFailure}
-            onAction={() => send(failedMove)}
+            onAction={() => send(failedMove, 'retry')}
           />
         )}
         {resignFailure && <FailureAlert message={resignFailure} />}
@@ -340,15 +373,29 @@ function LoadedGame({ game }: { game: Game }) {
           <MoveList moves={shown.moves} className="md:absolute md:inset-0" />
         </div>
       </div>
+      <AnnouncementRegion latest={announcements.latest} />
     </div>
   )
 }
 
-function ResultPanel({ game }: { game: Game }) {
+// The result in place of the status. With `takeFocus`, as when the game
+// ends on this screen, its heading takes focus as it shows, so that focus
+// does not fall to the page when the controls that held it go.
+function ResultPanel({ game, takeFocus }: { game: Game; takeFocus: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [focusOnMount] = useState(takeFocus)
+  useEffect(() => {
+    if (focusOnMount) heading.current?.focus()
+  }, [focusOnMount])
+
   return (
     <div className="flex flex-col gap-3 rounded-md border bg-card p-4">
       <div className="flex flex-col gap-0.5">
-        <h1 className="font-display text-display-s font-semibold">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="font-display text-display-s font-semibold"
+        >
           {game.result && resultTitle(game, game.result)}
         </h1>
         <p className="text-sm text-muted-foreground">

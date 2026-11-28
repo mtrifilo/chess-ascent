@@ -122,10 +122,13 @@ function GameList({
     : undefined
 
   const isLast = (index: number) => index === rows.length - 1
+  // Every row's link reads the same, so its name adds the row's own words
+  // after them, and a list of the page's links tells the games apart.
   const open = (row: Row, index: number, className: string) => (
     <Button asChild variant="outline" className={className}>
       <Link
         href={`/games/${row.game.id}`}
+        aria-label={linkName(action, row.text)}
         onFocus={isLast(index) ? onLastRowFocus : undefined}
       >
         {action}
@@ -224,6 +227,15 @@ function GameList({
       <div ref={endRef} />
     </section>
   )
+}
+
+// A row's link's name: what it reads, then the row's words in the order the
+// table's columns show them, such as "Resume, Maia 800, White, In progress,
+// move 6, 26 Nov 2026".
+function linkName(action: string, text: GameRowText): string {
+  return [action, text.opponent, text.colour, text.result, text.date, text.hint]
+    .filter(part => part !== undefined)
+    .join(', ')
 }
 
 // What a player with no games sees, as drawn: a card on every width, and the

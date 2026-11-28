@@ -242,17 +242,39 @@ describe('MyGamesScreen', () => {
 
     const unfinished = await screen.findByRole('table', { name: 'Unfinished' })
     expect(
-      within(unfinished).getByRole('link', { name: 'Resume' })
+      within(unfinished).getByRole('link', { name: /^Resume,/ })
     ).toHaveAttribute('href', `/games/${ongoing.id}`)
     expect(
-      within(table('Finished')).getByRole('link', { name: 'Review' })
+      within(table('Finished')).getByRole('link', { name: /^Review,/ })
     ).toHaveAttribute('href', `/games/${finished.id}`)
     expect(
-      within(phoneList('Unfinished')).getByRole('link', { name: 'Resume' })
+      within(phoneList('Unfinished')).getByRole('link', { name: /^Resume,/ })
     ).toHaveAttribute('href', `/games/${ongoing.id}`)
     expect(
-      within(phoneList('Finished')).getByRole('link', { name: 'Review' })
+      within(phoneList('Finished')).getByRole('link', { name: /^Review,/ })
     ).toHaveAttribute('href', `/games/${finished.id}`)
+  })
+
+  it("names each row's link with the words on its row, so a list of links tells them apart", async () => {
+    const ongoing = unfinishedGame({ halfMoveCount: 10, hintCount: 1 })
+    const lost = finishedGame({
+      playerSide: 'black',
+      opponent: { kind: 'computer', strength: 1200 },
+      result: 'whiteWins',
+      endReason: 'resignation',
+    })
+    lists({ ongoing: ok(page([ongoing])), finished: ok(page([lost])) })
+    renderWithQueries(<MyGamesScreen />)
+
+    await screen.findByRole('table', { name: 'Unfinished' })
+    const resume = `Resume, Maia 800, White, In progress, move 6, ${dateText(ongoing.lastActivityAt)}, Hint used`
+    const review = `Review, Maia 1200, Black, Lost, resigned, ${dateText(lost.lastActivityAt)}`
+    for (const list of [table('Unfinished'), phoneList('Unfinished')]) {
+      expect(within(list).getByRole('link')).toHaveAccessibleName(resume)
+    }
+    for (const list of [table('Finished'), phoneList('Finished')]) {
+      expect(within(list).getByRole('link')).toHaveAccessibleName(review)
+    }
   })
 
   it('shows the empty state when the player has no games', async () => {

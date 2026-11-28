@@ -93,6 +93,26 @@ describe('PromotionPicker', () => {
     expect(group).toHaveClass('bottom-0')
   })
 
+  it('takes focus on its first option as it opens, and gives it back as it closes', () => {
+    render(<button type="button">Before</button>)
+    const before = screen.getByRole('button', { name: 'Before' })
+    before.focus()
+    const { unmount } = render(
+      <PromotionPicker
+        square="e8"
+        side="white"
+        orientation="white"
+        pieces={ALL}
+        onChoose={() => {}}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Queen' })).toHaveFocus()
+
+    unmount()
+    expect(before).toHaveFocus()
+  })
+
   it('offers only the pieces given', () => {
     const { group } = renderPicker({ pieces: ['queen', 'knight'] })
 

@@ -191,7 +191,12 @@
   /* A divider rule: 3:1 against --card, the non-text contrast minimum. */
   --separator: #8a8782;
   --input: #ddd6c8;
-  --ring: #d2541b;
+  /* Focus rings and outlines, drawn at full strength: 3.84:1 on background,
+   * 4.05 on card and 3.02 on accent (the move list's marked move, whose ring
+   * is inside it), over the 3:1 non-text minimum. It is primary darkened
+   * just enough for accent; primary itself measures 2.91 there. Faded to
+   * half, as `ring-ring/50`, it measures 1.9 on background and fails. */
+  --ring: #ce521a;
   /* A categorical palette for charts and multi-series marks: five warm hues,
    * then three cool ones. */
   --chart-1: #d2541b;
@@ -257,7 +262,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   html {
     @apply bg-background text-foreground;

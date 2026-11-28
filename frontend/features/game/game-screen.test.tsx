@@ -1592,6 +1592,10 @@ describe('GameScreen: a hint', () => {
   const HINT = { from: 'g1', to: 'f3' }
   const PIECE_TEXT = 'Hint: move the knight on g1.'
   const MOVE_TEXT = 'Hint: knight from g1 to f3.'
+  // The hint line as the screen shows it, leaving out the unseen region
+  // that announces it, which keeps its latest announcement after the line
+  // has gone.
+  const SHOWN = { ignore: 'script, style, [role="status"] *' }
 
   // 1. e4 e5 2. Nf3 Nc6, White to move: the game after it has moved on.
   const MOVED_ON = computerGame({
@@ -1616,7 +1620,7 @@ describe('GameScreen: a hint', () => {
   // Presses the control and waits until the piece is shown.
   async function revealPiece() {
     fireEvent.click(control())
-    await screen.findByText(PIECE_TEXT)
+    await screen.findByText(PIECE_TEXT, SHOWN)
   }
 
   it("is ready on the player's turn in a game against the computer", async () => {
@@ -1648,7 +1652,7 @@ describe('GameScreen: a hint', () => {
 
     settle(ok(HINT))
 
-    expect(await screen.findByText(PIECE_TEXT)).toBeInTheDocument()
+    expect(await screen.findByText(PIECE_TEXT, SHOWN)).toBeInTheDocument()
     expect(screen.queryByText('White to move · move 2')).toBeNull()
     expect(boardMarks()).toEqual({ hintSquares: ['g1'], arrows: undefined })
     expect(control('Show move')).not.toHaveAttribute('aria-disabled', 'true')
@@ -1662,7 +1666,7 @@ describe('GameScreen: a hint', () => {
 
     fireEvent.click(control('Show move'))
 
-    expect(screen.getByText(MOVE_TEXT)).toBeInTheDocument()
+    expect(screen.getByText(MOVE_TEXT, SHOWN)).toBeInTheDocument()
     expect(boardMarks()).toEqual({
       hintSquares: ['g1', 'f3'],
       arrows: [{ from: 'g1', to: 'f3' }],
@@ -1725,7 +1729,7 @@ describe('GameScreen: a hint', () => {
     // A different move from the one hinted.
     playOnBoard('g1', 'h3')
 
-    expect(screen.queryByText(MOVE_TEXT)).toBeNull()
+    expect(screen.queryByText(MOVE_TEXT, SHOWN)).toBeNull()
     expect(boardMarks()).toEqual(NO_MARKS)
     await waitFor(() => expect(board.props!.fen).toBe(MOVED_ON.fen))
     expect(screen.queryByText(/^Hint:/)).toBeNull()
@@ -1756,7 +1760,7 @@ describe('GameScreen: a hint', () => {
 
       await screen.findByRole('alert')
       expect(board.props!.fen).toBe(GAME.fen)
-      expect(screen.queryByText(PIECE_TEXT)).toBeNull()
+      expect(screen.queryByText(PIECE_TEXT, SHOWN)).toBeNull()
       expect(boardMarks()).toEqual(NO_MARKS)
       expect(control()).not.toHaveAttribute('aria-disabled', 'true')
     })
@@ -1793,7 +1797,7 @@ describe('GameScreen: a hint', () => {
     act(() => queryClient.setQueryData(['game', GAME_ID], MOVED_ON))
 
     await waitFor(() => expect(board.props!.fen).toBe(MOVED_ON.fen))
-    expect(screen.queryByText(PIECE_TEXT)).toBeNull()
+    expect(screen.queryByText(PIECE_TEXT, SHOWN)).toBeNull()
     expect(boardMarks()).toEqual(NO_MARKS)
     expect(control()).not.toHaveAttribute('aria-disabled', 'true')
   })
@@ -1811,7 +1815,7 @@ describe('GameScreen: a hint', () => {
     )
 
     await screen.findByText('Checkmate.')
-    expect(screen.queryByText(PIECE_TEXT)).toBeNull()
+    expect(screen.queryByText(PIECE_TEXT, SHOWN)).toBeNull()
     expect(boardMarks()).toEqual(NO_MARKS)
     expect(screen.queryByRole('button', { name: 'Hint' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Show move' })).toBeNull()
@@ -1900,13 +1904,13 @@ describe('GameScreen: a hint', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Resign' }))
 
       expect(screen.getByRole('group', { name: QUESTION })).toBeInTheDocument()
-      expect(screen.queryByText(PIECE_TEXT)).toBeNull()
+      expect(screen.queryByText(PIECE_TEXT, SHOWN)).toBeNull()
       expect(screen.getByText('White to move · move 2')).toBeInTheDocument()
       expect(boardMarks()).toEqual(NO_MARKS)
 
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
-      expect(screen.getByText(PIECE_TEXT)).toBeInTheDocument()
+      expect(screen.getByText(PIECE_TEXT, SHOWN)).toBeInTheDocument()
       expect(boardMarks()).toEqual({ hintSquares: ['g1'], arrows: undefined })
       expect(control('Show move')).not.toHaveAttribute('aria-disabled', 'true')
       expect(sentHints(sent)).toHaveLength(1)
@@ -1944,7 +1948,7 @@ describe('GameScreen: a hint', () => {
       fireEvent.click(within(group).getByRole('button', { name: 'Cancel' }))
 
       expect(sentMoves(sent)).toHaveLength(1)
-      expect(screen.getByText(PIECE_TEXT)).toBeInTheDocument()
+      expect(screen.getByText(PIECE_TEXT, SHOWN)).toBeInTheDocument()
       expect(boardMarks()).toEqual({ hintSquares: ['g1'], arrows: undefined })
       consoleError.mockRestore()
     })
@@ -2127,6 +2131,335 @@ describe('GameScreen: a hint', () => {
       expect(screen.queryByText(/^Hint:/)).toBeNull()
       expect(boardMarks()).toEqual(NO_MARKS)
       expect(control()).not.toHaveAttribute('aria-disabled', 'true')
+    })
+  })
+})
+
+describe('GameScreen: playing without a pointer', () => {
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const fakeTheClock = () =>
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const field = () => screen.getByRole('textbox', { name: 'Type a move' })
+  const queryField = () =>
+    screen.queryByRole('textbox', { name: 'Type a move' })
+  const heading = () => screen.getByRole('heading', { level: 1 })
+  // The unseen region a screen reader reads announcements from, which has
+  // no name (the stand-in for the top bar is a named status too), and its
+  // text.
+  const region = () => screen.getByRole('status', { name: '' })
+  const announced = () => region().textContent
+
+  function type(text: string) {
+    fireEvent.change(field(), { target: { value: text } })
+  }
+
+  // Presses Enter in the field, which submits its form.
+  function pressEnter() {
+    fireEvent.submit(field())
+  }
+
+  // The game after 1. e4 e5, White to move, against the computer, whose
+  // reply to 2. d4 is 2... Bb4+.
+  const BEFORE_CHECK = computerGame({
+    ...AFTER_E4_E5,
+    opponent: MAIA_800,
+    legalMoves: { d2: ['d3', 'd4'] },
+    legalMovesWithNotation: [
+      { uci: 'd2d3', san: 'd3' },
+      { uci: 'd2d4', san: 'd4' },
+    ],
+  })
+  const CHECKED = computerGame({
+    fen: 'rnbqk1nr/pppp1ppp/8/4p3/1b1PP3/8/PPP2PPP/RNBQKBNR w KQkq - 1 3',
+    moves: [
+      ...AFTER_E4_E5.moves,
+      move(3, 'd2d4', 'd4'),
+      move(4, 'f8b4', 'Bb4+'),
+    ],
+    legalMoves: { c2: ['c3'] },
+    legalMovesWithNotation: [{ uci: 'c2c3', san: 'c3' }],
+  })
+
+  // 1. f3 e5, White to move, and the computer's mate in reply to 2. g4.
+  const BEFORE_MATE = computerGame({
+    fen: 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2',
+    moves: [move(1, 'f2f3', 'f3'), move(2, 'e7e5', 'e5')],
+    legalMoves: { g2: ['g3', 'g4'] },
+    legalMovesWithNotation: [
+      { uci: 'g2g3', san: 'g3' },
+      { uci: 'g2g4', san: 'g4' },
+    ],
+  })
+  const MATED = { ...FOOLS_MATE, opponent: MAIA_800 }
+
+  it("offers the field under the status line, worded as approved, on the player's turn", async () => {
+    answer({ [GAME_PATH]: ok(computerGame()) })
+    await renderGame()
+
+    expect(field()).toHaveAccessibleDescription('For example e4, Nf3 or e2e4.')
+    expect(field()).toHaveValue('')
+    expect(field()).not.toHaveFocus()
+    expect(
+      screen.getByRole('button', { name: 'Play move' })
+    ).toBeInTheDocument()
+    // Directly under the status line, and before the move list.
+    expect(heading().parentElement!.nextElementSibling).toBe(
+      (field() as HTMLInputElement).form
+    )
+    expect(
+      field().compareDocumentPosition(screen.getByText('No moves yet.')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('is not offered in a game that is over', async () => {
+    answer({ [GAME_PATH]: ok(FOOLS_MATE) })
+    await renderGame()
+
+    expect(queryField()).toBeNull()
+  })
+
+  it('plays a typed move with the request a move on the board sends, and keeps focus for the next', async () => {
+    const sent = answer({
+      [GAME_PATH]: ok(computerGame()),
+      [MOVES_PATH]: ok(COMPUTER_REPLIED_E5),
+    })
+    await renderGame()
+    fakeTheClock()
+    field().focus()
+
+    type(' E4 ')
+    pressEnter()
+    await pass(0)
+
+    expect(sentMoves(sent)).toEqual([{ uci: 'e2e4', halfMoveNumber: 1 }])
+    // Not offered while the computer thinks; focus has gone with it.
+    expect(heading()).toHaveTextContent('Maia 800 is thinking')
+    expect(queryField()).toBeNull()
+    expect(board.props).toMatchObject({ fen: AFTER_E4_FEN, readOnly: true })
+
+    await pass(MINIMUM_THINKING_MS)
+
+    expect(heading()).toHaveTextContent('Your move')
+    expect(field()).toHaveValue('')
+    expect(field()).toHaveFocus()
+  })
+
+  it('plays from "Play move" too, and does not take focus after a move on the board', async () => {
+    const sent = answer({
+      [GAME_PATH]: ok(computerGame()),
+      [MOVES_PATH]: ok(COMPUTER_REPLIED_E5),
+    })
+    await renderGame()
+
+    type('Nf3')
+    fireEvent.click(screen.getByRole('button', { name: 'Play move' }))
+    await waitFor(() => expect(sentMoves(sent)).toHaveLength(1))
+    expect(sentMoves(sent)[0]).toEqual({ uci: 'g1f3', halfMoveNumber: 1 })
+
+    answer({ [GAME_PATH]: ok(COMPUTER_REPLIED_E5) })
+    await waitFor(() => expect(heading()).toHaveTextContent('Your move'))
+    playOnBoard('g1', 'f3')
+    await waitFor(() =>
+      expect(heading()).toHaveTextContent('Maia 800 is thinking')
+    )
+  })
+
+  it('says why a move is not sent, under the field and to a screen reader, and sends nothing', async () => {
+    const sent = answer({
+      [GAME_PATH]: ok(
+        computerGame({
+          legalMovesWithNotation: [
+            { uci: 'b1d2', san: 'Nbd2' },
+            { uci: 'f3d2', san: 'Nfd2' },
+            { uci: 'e2e4', san: 'e4' },
+          ],
+        })
+      ),
+    })
+    await renderGame()
+
+    const cases = [
+      ['hello', 'That is not a move. Try e4, Nf3 or e2e4.'],
+      ['e5', 'That move is not legal here.'],
+      [
+        'Nd2',
+        'More than one piece can make that move. Add the square it starts on, as in e2e4.',
+      ],
+    ]
+    for (const [typed, message] of cases) {
+      type(typed)
+      pressEnter()
+
+      expect(field()).toHaveAttribute('aria-invalid', 'true')
+      expect(field()).toHaveAccessibleDescription(
+        `For example e4, Nf3 or e2e4. ${message}`
+      )
+      expect(announced()).toBe(message)
+      expect(field()).toHaveValue(typed)
+    }
+    // The same message twice is announced twice.
+    pressEnter()
+    expect(region().querySelectorAll('p')).toHaveLength(1)
+
+    // Typing again takes the message away.
+    type('e4!')
+    expect(field()).not.toHaveAttribute('aria-invalid')
+    expect(field()).toHaveAccessibleDescription('For example e4, Nf3 or e2e4.')
+    expect(sentMoves(sent)).toEqual([])
+  })
+
+  describe('what a screen reader is told', () => {
+    it('nothing when a game opens, not even the moves already played', async () => {
+      answer({ [GAME_PATH]: ok(COMPUTER_REPLIED_E5) })
+      await renderGame()
+
+      expect(announced()).toBe('')
+    })
+
+    it("the player's move and the computer thinking as it is sent, then the reply, each once", async () => {
+      answer({
+        [GAME_PATH]: ok(computerGame()),
+        [MOVES_PATH]: ok(COMPUTER_REPLIED_E5),
+      })
+      await renderGame()
+      fakeTheClock()
+      const said: string[] = []
+      const listening = new MutationObserver(() => {
+        if (announced()) said.push(announced()!)
+      })
+      listening.observe(region(), { childList: true, subtree: true })
+
+      playOnBoard('e2', 'e4')
+      await pass(0)
+      expect(announced()).toBe('White: pawn to e4. Maia 800 is thinking.')
+
+      await pass(MINIMUM_THINKING_MS)
+      expect(announced()).toBe('Black: pawn to e5.')
+      listening.disconnect()
+      expect(said).toEqual([
+        'White: pawn to e4. Maia 800 is thinking.',
+        'Black: pawn to e5.',
+      ])
+    })
+
+    it('"Check." after a reply that gives check', async () => {
+      answer({
+        [GAME_PATH]: ok(BEFORE_CHECK),
+        [MOVES_PATH]: ok(CHECKED),
+      })
+      await renderGame()
+      fakeTheClock()
+
+      type('d4')
+      pressEnter()
+      await pass(0)
+      expect(announced()).toBe('White: pawn to d4. Maia 800 is thinking.')
+
+      await pass(MINIMUM_THINKING_MS)
+      expect(announced()).toBe('Black: bishop to b4. Check.')
+    })
+
+    it('the reply and the result together when the reply mates, with focus on the result', async () => {
+      answer({
+        [GAME_PATH]: ok(BEFORE_MATE),
+        [MOVES_PATH]: ok(MATED),
+      })
+      await renderGame()
+      fakeTheClock()
+      field().focus()
+
+      type('g4')
+      pressEnter()
+      await pass(MINIMUM_THINKING_MS)
+
+      expect(announced()).toBe('Black: queen to h4. Maia 800 won. Checkmate.')
+      expect(heading()).toHaveTextContent('Maia 800 won')
+      expect(heading()).toHaveFocus()
+      expect(queryField()).toBeNull()
+    })
+
+    it('the result when the player resigns, with focus on it', async () => {
+      answer({
+        [GAME_PATH]: ok(COMPUTER_REPLIED_E5),
+        [RESIGN_PATH]: ok(
+          computerGame({
+            ...COMPUTER_REPLIED_E5,
+            status: 'finished',
+            result: 'blackWins',
+            endReason: 'resignation',
+            legalMoves: {},
+            legalMovesWithNotation: [],
+          })
+        ),
+      })
+      await renderGame()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Resign' }))
+      fireEvent.click(
+        within(
+          screen.getByRole('group', {
+            name: 'Resign this game? This cannot be undone.',
+          })
+        ).getByRole('button', { name: 'Resign' })
+      )
+
+      await waitFor(() => expect(heading()).toHaveTextContent('Maia 800 won'))
+      expect(heading()).toHaveFocus()
+      expect(announced()).toBe('Maia 800 won. You resigned.')
+    })
+
+    it('the hint line each time it changes', async () => {
+      answer({
+        [GAME_PATH]: ok(COMPUTER_REPLIED_E5),
+        [`${GAME_PATH}/hints`]: ok({ from: 'g1', to: 'f3' }),
+      })
+      await renderGame()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Hint' }))
+      await waitFor(() =>
+        expect(announced()).toBe('Hint: move the knight on g1.')
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show move' }))
+      expect(announced()).toBe('Hint: knight from g1 to f3.')
+    })
+
+    it('the hint line once, though the resign confirmation hides it and Cancel shows it again', async () => {
+      answer({
+        [GAME_PATH]: ok(COMPUTER_REPLIED_E5),
+        [`${GAME_PATH}/hints`]: ok({ from: 'g1', to: 'f3' }),
+      })
+      await renderGame()
+      fireEvent.click(screen.getByRole('button', { name: 'Hint' }))
+      await waitFor(() =>
+        expect(announced()).toBe('Hint: move the knight on g1.')
+      )
+      const before = region().firstElementChild
+
+      fireEvent.click(screen.getByRole('button', { name: 'Resign' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(
+        screen.getByText('Hint: move the knight on g1.', {
+          ignore: 'script, style, [role="status"] *',
+        })
+      ).toBeInTheDocument()
+      expect(region().firstElementChild).toBe(before)
+    })
+
+    it('nothing, and focus left alone, when a game that is over opens', async () => {
+      answer({ [GAME_PATH]: ok(MATED) })
+      await renderGame()
+
+      expect(heading()).toHaveTextContent('Maia 800 won')
+      expect(heading()).not.toHaveFocus()
+      expect(announced()).toBe('')
     })
   })
 })

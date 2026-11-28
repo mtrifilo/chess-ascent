@@ -154,7 +154,7 @@ function Choices<Option extends string | number>({
                 // In light mode the outline is drawn without a fill, so the
                 // card shows through.
                 !chosen && 'bg-transparent',
-                'h-12.75 cursor-pointer has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 md:h-8'
+                'h-12.75 cursor-pointer has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring md:h-8'
               )}
             >
               <input
