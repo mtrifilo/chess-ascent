@@ -213,6 +213,31 @@ describe('NewGameForm', () => {
       expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
     })
 
+    it('keeps a game still being started when Next.js hides the page, and opens it', async () => {
+      let settle!: (reply: Reply) => void
+      const sent = answer({
+        '/api/games': new Promise<Reply>(resolve => (settle = resolve)),
+      })
+      const formIn = (mode: 'visible' | 'hidden') => (
+        <Activity mode={mode}>
+          <NewGameForm />
+        </Activity>
+      )
+      const { rerender } = renderWithQueries(formIn('visible'))
+      startGame()
+      await waitFor(() => expect(sent).toHaveLength(1))
+
+      rerender(formIn('hidden'))
+      rerender(formIn('visible'))
+
+      expect(screen.getByRole('button', { name: 'Start game' })).toBeDisabled()
+      settle(created())
+      await waitFor(() =>
+        expect(push).toHaveBeenCalledWith(`/games/${GAME_ID}`)
+      )
+      expect(sent).toHaveLength(1)
+    })
+
     it('shows nothing for a signed-out visitor, whom the API client sends to sign in', async () => {
       const sent = answer({ '/api/games': problem(401) })
       renderWithQueries(<NewGameForm />)

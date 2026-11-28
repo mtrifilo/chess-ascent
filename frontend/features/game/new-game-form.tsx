@@ -2,7 +2,7 @@
 
 import { colors } from '@lichess-org/chessground/types'
 import { useRouter } from 'next/navigation'
-import { useId, useLayoutEffect, useState, useTransition } from 'react'
+import { useId, useLayoutEffect, useRef, useState, useTransition } from 'react'
 
 import type { Side } from '@/components/chess-board/chess-board'
 import { FailureAlert } from '@/components/failure-alert'
@@ -42,9 +42,20 @@ export function NewGameForm() {
   const failure = failureMessage('new-game', createGame.error)
   // Next.js keeps this page, hidden, when the player leaves it and shows it
   // again as it was. The last attempt's failure is forgotten when the page
-  // is hidden, so it never stands over a form that has not been sent.
+  // is hidden, so it never stands over a form that has not been sent. Only a
+  // failure: a game still being started stays attached to the form, which
+  // shows it pending, and opens it, when the player comes back.
+  const failed = useRef(false)
+  useLayoutEffect(() => {
+    failed.current = createGame.isError
+  })
   const { reset } = createGame
-  useLayoutEffect(() => reset, [reset])
+  useLayoutEffect(
+    () => () => {
+      if (failed.current) reset()
+    },
+    [reset]
+  )
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()

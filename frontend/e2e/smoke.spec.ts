@@ -16,18 +16,23 @@ test('a new player plays the computer, resigns and finds the game in My games', 
   page,
 }) => {
   // The fields may be typed into before the page's script takes the form
-  // over, and keep what was typed. The press waits for the script, which
-  // asks the API who is signed in once React has mounted the page: pressed
+  // over, and keep what was typed. The press waits until React has the form
+  // (it marks each element it takes over with its own properties): pressed
   // sooner, the browser would post the form to the page itself.
-  const sessionChecked = page.waitForResponse(
-    response => new URL(response.url()).pathname === '/api/auth/me'
-  )
   await page.goto('/sign-up')
   const emailField = page.getByLabel('Email')
   const passwordField = page.getByLabel('Password')
   await emailField.fill(email)
   await passwordField.fill(password)
-  await sessionChecked
+  await expect
+    .poll(() =>
+      page
+        .locator('form')
+        .evaluate(form =>
+          Object.keys(form).some(key => key.startsWith('__reactProps$'))
+        )
+    )
+    .toBe(true)
   await expect(emailField).toHaveValue(email)
   await expect(passwordField).toHaveValue(password)
   await page.getByRole('button', { name: 'Sign up' }).click()

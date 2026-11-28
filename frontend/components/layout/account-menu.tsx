@@ -1,6 +1,7 @@
 'use client'
 
 import { ChevronDownIcon, UserIcon } from 'lucide-react'
+import { useState } from 'react'
 
 import { FailureAlert } from '@/components/failure-alert'
 import {
@@ -30,14 +31,19 @@ const MENU_GAP_BELOW_BAR = 4
 // A sign-out that fails is told in the menu, under Sign out, which is the
 // way to try again: choosing Sign out keeps the menu open. Opening or
 // closing the menu forgets a failure, so one that arrives after the menu
-// closed is not shown when it next opens.
+// closed is not shown when it next opens. The menu's open state is held
+// here so that it changes in the same render as the failure is forgotten,
+// and the menu never opens for a moment on the old failure.
 export function AccountMenu({ email }: { email: string }) {
   const signOut = useSignOut()
   const failure = failureMessage('sign-out', signOut.error)
+  const [open, setOpen] = useState(false)
   return (
     <DropdownMenu
-      onOpenChange={() => {
+      open={open}
+      onOpenChange={next => {
         if (signOut.isError) signOut.reset()
+        setOpen(next)
       }}
     >
       <DropdownMenuTrigger
