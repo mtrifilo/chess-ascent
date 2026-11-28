@@ -277,6 +277,17 @@ describe('MyGamesScreen', () => {
     }
   })
 
+  it('leaves an empty part out of a link name', async () => {
+    const unexplained = finishedGame({ result: null, endReason: null })
+    lists({ ongoing: ok(page([])), finished: ok(page([unexplained])) })
+    renderWithQueries(<MyGamesScreen />)
+
+    await screen.findByRole('table', { name: 'Finished' })
+    expect(within(table('Finished')).getByRole('link')).toHaveAccessibleName(
+      `Review, Maia 800, White, ${dateText(unexplained.lastActivityAt)}`
+    )
+  })
+
   it('shows the empty state when the player has no games', async () => {
     lists({})
     renderWithQueries(<MyGamesScreen />)

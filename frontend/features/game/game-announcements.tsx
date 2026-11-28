@@ -45,8 +45,9 @@ type Told = {
 // mates, which the notation marks, has no thinking after it. A move that
 // ends the game in a draw carries no such mark, so it is followed by the
 // thinking, as the screen shows it, until the API's answer gives the
-// result. When the API then answers, that move is not told again. Every other move is told when
-// the screen shows it, with the result when it ends the game.
+// result. When the API then answers, that move is not told again. Every
+// other move is told when the screen shows it, with the result when it
+// ends the game.
 export function useGameAnnouncements({
   game,
   shownMoves,

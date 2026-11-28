@@ -27,10 +27,11 @@ const UCI_PATTERN = /^[a-h][1-8][a-h][1-8][qrbn]?$/i
 // piece move written with more of its starting square than it needs (Ngf3,
 // Ng1f3 for Nf3), and letter case where only one listed move fits once case
 // is ignored. Case never turns a bishop into a pawn or back, as B and b are
-// the only letters whose case can change the move: a text that starts with
-// a capital B is a bishop's move ("Bxc3", "BXC3"), and one that starts with
-// a small b and then a rank or a capture mark is a move from the b-file
-// ("bxc3", "b4", "b2c3"), each refused when no such move is listed.
+// the only letters whose case can change the move: written in notation, a
+// b or B before a rank is the b-file ("b4", "B4"), a capital B otherwise a
+// bishop ("Bxc3", "BXC3") and a small b before a capture mark the b-pawn
+// ("bxc3"), each refused when no such move is listed. A move in UCI form
+// names only squares, so its case never matters ("B1C3" is b1c3).
 export function matchTypedMove(
   typed: string,
   moves: readonly NotatedMove[]
@@ -49,11 +50,12 @@ export function matchTypedMove(
   const samePiece = (move: NotatedMove) =>
     bishop === undefined || (pieceOf(move) === 'B') === bishop
   const lower = text.toLowerCase()
+  // A move in UCI form names its squares, never its piece, so only the
+  // notation is held to the piece its first letter names.
   const anyCase = moves.filter(
     move =>
-      (move.uci.toLowerCase() === lower ||
-        withoutMark(move.san).toLowerCase() === lower) &&
-      samePiece(move)
+      move.uci.toLowerCase() === lower ||
+      (withoutMark(move.san).toLowerCase() === lower && samePiece(move))
   )
   if (anyCase.length === 1) return { kind: 'move', uci: anyCase[0].uci }
   if (anyCase.length > 1) return { kind: 'ambiguous' }
@@ -85,10 +87,14 @@ export function matchTypedMove(
 }
 
 // Whether `text` names a bishop (true), a move from the b-file (false), or
-// says nothing either way, from its first letter as typed.
+// says nothing either way, from its first letter as typed: a b or B before a
+// rank is a square on the b-file (b4, b2c3, B1C3); otherwise a capital B is
+// a bishop (Bxc3, BXC3) and a small b before a capture mark is a pawn's file
+// (bxc3).
 function bishopWritten(text: string): boolean | undefined {
+  if (/^b[1-8]/i.test(text)) return false
   if (text.startsWith('B')) return true
-  if (/^b[1-8x]/i.test(text)) return false
+  if (/^bx/i.test(text)) return false
   return undefined
 }
 

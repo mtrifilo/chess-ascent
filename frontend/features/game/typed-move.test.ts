@@ -80,6 +80,26 @@ describe('matchTypedMove', () => {
     expect(matchTypedMove('o-o', PAWN_OR_BISHOP)).toEqual(played('e1g1'))
   })
 
+  it('reads a move in UCI form by its squares in any case, from the b-file too', () => {
+    expect(matchTypedMove('B1C3', MIDDLEGAME)).toEqual(played('b1c3'))
+    expect(matchTypedMove('B1D2', MIDDLEGAME)).toEqual(played('b1d2'))
+    // The b-pawn's move, though a bishop could also reach b4.
+    const pawnAndBishop: NotatedMove[] = [
+      { uci: 'b2b4', san: 'b4' },
+      { uci: 'd2b4', san: 'Bb4' },
+    ]
+    expect(matchTypedMove('B2B4', pawnAndBishop)).toEqual(played('b2b4'))
+    expect(matchTypedMove('B4', pawnAndBishop)).toEqual(played('b2b4'))
+    // A bishop that stands on the b-file.
+    expect(matchTypedMove('B2C3', [{ uci: 'b2c3', san: 'Bc3' }])).toEqual(
+      played('b2c3')
+    )
+    // A bishop on the first rank is not b1.
+    expect(matchTypedMove('B1C3', [{ uci: 'e1c3', san: 'Bc3' }])).toEqual({
+      kind: 'notLegal',
+    })
+  })
+
   it('tells a pawn capture from a bishop move by the case of its first letter', () => {
     expect(matchTypedMove('bxc3', PAWN_OR_BISHOP)).toEqual(played('b2c3'))
     expect(matchTypedMove('Bxc3', PAWN_OR_BISHOP)).toEqual(played('d2c3'))
