@@ -41,10 +41,13 @@ export function NewGameForm() {
   const starting = createGame.isPending || opening
   const failure = failureMessage('new-game', createGame.error)
   // Next.js keeps this page, hidden, when the player leaves it and shows it
-  // again as it was. The last attempt's failure is forgotten when the page
-  // is hidden, so it never stands over a form that has not been sent. Only a
-  // failure: a game still being started stays attached to the form, which
-  // shows it pending, and opens it, when the player comes back.
+  // again as it was. A failure already shown when the page is hidden is
+  // forgotten then, so it does not stand over the form on the player's
+  // return. A game still being started is left alone: if it is answered
+  // after the player comes back, the form shows it pending until then and
+  // opens the game; if it is answered while the page is hidden, the game is
+  // not opened (it is in My games) and the form is ready again, and a
+  // failure answered then is shown on return, as it is what happened.
   const failed = useRef(false)
   useLayoutEffect(() => {
     failed.current = createGame.isError
@@ -59,6 +62,9 @@ export function NewGameForm() {
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    // The new attempt replaces the last failure at once, so hiding the page
+    // before React renders it pending does not reset the attempt.
+    failed.current = false
     createGame.mutate(
       { playerSide, strength },
       {
