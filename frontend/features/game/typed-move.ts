@@ -26,12 +26,16 @@ const UCI_PATTERN = /^[a-h][1-8][a-h][1-8][qrbn]?$/i
 // added where the move gives none), zeros for the letter O in castling, a
 // piece move written with more of its starting square than it needs (Ngf3,
 // Ng1f3 for Nf3), and letter case where only one listed move fits once case
-// is ignored. Case never turns a bishop into a pawn or back, as B and b are
-// the only letters whose case can change the move: written in notation, a
-// b or B before a rank is the b-file ("b4", "B4"), a capital B otherwise a
-// bishop ("Bxc3", "BXC3") and a small b before a capture mark the b-pawn
-// ("bxc3"), each refused when no such move is listed. A move in UCI form
-// names only squares, so its case never matters ("B1C3" is b1c3).
+// is ignored.
+//
+// Text that can be read more than one way is matched in every way it can be
+// read, and is ambiguous when the readings find different moves: "B1c3" is
+// both the move from b1 in UCI form and a bishop's from the first rank. Case
+// never turns a bishop into a pawn or back, as B and b are the only letters
+// whose case can change the move: a capital B is a bishop ("Bxc3", "BXC3",
+// "B2xc3"), unless only a rank follows it, as in a b-pawn's move ("B4"); a
+// small b before a rank or a capture mark is the b-file ("b4", "bxc3"). A
+// move in UCI form names only squares, so its case never matters.
 export function matchTypedMove(
   typed: string,
   moves: readonly NotatedMove[]
@@ -50,24 +54,28 @@ export function matchTypedMove(
   const samePiece = (move: NotatedMove) =>
     bishop === undefined || (pieceOf(move) === 'B') === bishop
   const lower = text.toLowerCase()
-  // A move in UCI form names its squares, never its piece, so only the
-  // notation is held to the piece its first letter names.
-  const anyCase = moves.filter(
-    move =>
+  // Every move the text fits in some reading, each once.
+  const fits = new Set<NotatedMove>()
+
+  // UCI form, by its squares alone, and notation as listed, held to the
+  // piece the first letter names.
+  for (const move of moves) {
+    if (
       move.uci.toLowerCase() === lower ||
       (withoutMark(move.san).toLowerCase() === lower && samePiece(move))
-  )
-  if (anyCase.length === 1) return { kind: 'move', uci: anyCase[0].uci }
-  if (anyCase.length > 1) return { kind: 'ambiguous' }
+    ) {
+      fits.add(move)
+    }
+  }
 
   // A piece move, matched by its piece, capture and square, and by as much
   // of its starting square as was written: none (Nd2, ambiguous when both
   // knights can go there), a file or rank (Ngf3), or all of it (Ng1f3).
   const reading = parseSan(text) ?? parseSan(text, true)
   if (reading && !reading.castling && reading.piece) {
-    const fits = moves.filter(move => {
+    for (const move of moves) {
       const listed = parseSan(move.san)
-      return (
+      if (
         samePiece(move) &&
         listed !== undefined &&
         !listed.castling &&
@@ -75,26 +83,28 @@ export function matchTypedMove(
         listed.capture === reading.capture &&
         listed.square === reading.square &&
         startsFrom(move.uci, reading.from)
-      )
-    })
-    if (fits.length === 1) return { kind: 'move', uci: fits[0].uci }
-    if (fits.length > 1) return { kind: 'ambiguous' }
+      ) {
+        fits.add(move)
+      }
+    }
   }
 
+  const [first, ...others] = fits
+  if (first && others.length === 0) return { kind: 'move', uci: first.uci }
+  if (first) return { kind: 'ambiguous' }
   return reading || UCI_PATTERN.test(text)
     ? { kind: 'notLegal' }
     : { kind: 'notAMove' }
 }
 
 // Whether `text` names a bishop (true), a move from the b-file (false), or
-// says nothing either way, from its first letter as typed: a b or B before a
-// rank is a square on the b-file (b4, b2c3, B1C3); otherwise a capital B is
-// a bishop (Bxc3, BXC3) and a small b before a capture mark is a pawn's file
-// (bxc3).
+// says nothing either way, from its first letter as typed.
 function bishopWritten(text: string): boolean | undefined {
-  if (/^b[1-8]/i.test(text)) return false
+  // A b-pawn's move written with a capital: a rank alone (b4), or any move
+  // that promotes, which only a pawn does (b8=Q, bxa8=Q).
+  if (/^B[1-8]$|^B(x[a-h])?[18]=[QRBN]$/i.test(text)) return false
   if (text.startsWith('B')) return true
-  if (/^bx/i.test(text)) return false
+  if (/^b[1-8x]/i.test(text)) return false
   return undefined
 }
 

@@ -88,16 +88,44 @@ describe('matchTypedMove', () => {
       { uci: 'b2b4', san: 'b4' },
       { uci: 'd2b4', san: 'Bb4' },
     ]
-    expect(matchTypedMove('B2B4', pawnAndBishop)).toEqual(played('b2b4'))
+    // In capitals it is also the bishop's from the second rank.
+    expect(matchTypedMove('B2B4', pawnAndBishop)).toEqual({
+      kind: 'ambiguous',
+    })
+    expect(matchTypedMove('b2b4', pawnAndBishop)).toEqual(played('b2b4'))
     expect(matchTypedMove('B4', pawnAndBishop)).toEqual(played('b2b4'))
     // A bishop that stands on the b-file.
     expect(matchTypedMove('B2C3', [{ uci: 'b2c3', san: 'Bc3' }])).toEqual(
       played('b2c3')
     )
-    // A bishop on the first rank is not b1.
-    expect(matchTypedMove('B1C3', [{ uci: 'e1c3', san: 'Bc3' }])).toEqual({
-      kind: 'notLegal',
-    })
+  })
+
+  it('calls text that reads as two different moves ambiguous, and plays the one that fits', () => {
+    const knightOrBishop: NotatedMove[] = [
+      { uci: 'b1c3', san: 'Nc3' },
+      { uci: 'e1c3', san: 'Bc3' },
+    ]
+    // The move from b1 in UCI form, or the bishop's from the first rank.
+    for (const typed of ['B1c3', 'B1C3']) {
+      expect(matchTypedMove(typed, knightOrBishop)).toEqual({
+        kind: 'ambiguous',
+      })
+    }
+    expect(matchTypedMove('B1c3', [{ uci: 'e1c3', san: 'Bc3' }])).toEqual(
+      played('e1c3')
+    )
+    expect(matchTypedMove('B1C3', [{ uci: 'b1c3', san: 'Nc3' }])).toEqual(
+      played('b1c3')
+    )
+    // A promotion is a pawn's alone.
+    expect(matchTypedMove('BXA8=Q', [{ uci: 'b7a8q', san: 'bxa8=Q' }])).toEqual(
+      played('b7a8q')
+    )
+    // A capture mark makes it the bishop's alone.
+    expect(matchTypedMove('B2xc3', PAWN_OR_BISHOP)).toEqual(played('d2c3'))
+    expect(matchTypedMove('B2xc3', [{ uci: 'd2c3', san: 'Bxc3' }])).toEqual(
+      played('d2c3')
+    )
   })
 
   it('tells a pawn capture from a bishop move by the case of its first letter', () => {
