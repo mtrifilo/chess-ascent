@@ -4,6 +4,7 @@ using ChessAscent.Api.Web.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Net.Http.Headers;
+using AccountData = ChessAscent.Api.Tests.Features.Accounts.Accounts;
 
 namespace ChessAscent.Api.Tests.Security;
 
@@ -24,7 +25,7 @@ public sealed class CrossSiteRequestTests(ApiFactory factory) : IClassFixture<Ap
     public async Task AFormPostStartedByAnotherSiteIsRefusedAndLeavesTheSessionAlone(string secFetchSite)
     {
         using var client = factory.CreateClient();
-        var email = Accounts.NewEmail();
+        var email = AccountData.NewEmail();
         await client.RegisterNewAsync(email);
 
         using var forged = Post("/auth/sign-out", secFetchSite, AttackerOrigin, EmptyForm());
@@ -41,7 +42,7 @@ public sealed class CrossSiteRequestTests(ApiFactory factory) : IClassFixture<Ap
     public async Task AFormPostFromAnotherOriginWithoutFetchMetadataIsRefused()
     {
         using var client = factory.CreateClient();
-        var email = Accounts.NewEmail();
+        var email = AccountData.NewEmail();
         await client.RegisterNewAsync(email);
 
         using var forged = Post("/auth/sign-out", secFetchSite: null, AttackerOrigin, EmptyForm());
@@ -59,7 +60,7 @@ public sealed class CrossSiteRequestTests(ApiFactory factory) : IClassFixture<Ap
 
         using var client = factory.CreateClient();
         using var forged = Post(
-            "/auth/sign-in", "cross-site", AttackerOrigin, JsonContent.Create(new { email, password = Accounts.Password }));
+            "/auth/sign-in", "cross-site", AttackerOrigin, JsonContent.Create(new { email, password = AccountData.Password }));
         using var response = await client.SendAsync(forged, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -73,7 +74,7 @@ public sealed class CrossSiteRequestTests(ApiFactory factory) : IClassFixture<Ap
     public async Task AFrontEndRequestThroughTheRewritePasses()
     {
         using var client = factory.CreateClient();
-        await client.RegisterNewAsync(Accounts.NewEmail());
+        await client.RegisterNewAsync(AccountData.NewEmail());
 
         using var request = Post("/auth/sign-out", "same-origin", WebAppOrigin);
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
@@ -90,7 +91,7 @@ public sealed class CrossSiteRequestTests(ApiFactory factory) : IClassFixture<Ap
     public async Task ARefusalThatCannotBeJsonIsStillA403(string accept)
     {
         using var client = factory.CreateClient();
-        await client.RegisterNewAsync(Accounts.NewEmail());
+        await client.RegisterNewAsync(AccountData.NewEmail());
 
         using var forged = Post("/auth/sign-out", "cross-site", AttackerOrigin, EmptyForm());
         forged.Headers.Accept.ParseAdd(accept);
@@ -153,7 +154,7 @@ public sealed class CrossSiteRequestTests(ApiFactory factory) : IClassFixture<Ap
     public async Task AnOlderBrowserThroughTheRewriteIsRefused()
     {
         using var client = factory.CreateClient();
-        await client.RegisterNewAsync(Accounts.NewEmail());
+        await client.RegisterNewAsync(AccountData.NewEmail());
 
         using var request = Post("/auth/sign-out", secFetchSite: null, WebAppOrigin);
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
@@ -167,7 +168,7 @@ public sealed class CrossSiteRequestTests(ApiFactory factory) : IClassFixture<Ap
     public async Task ACrossSiteGetPasses()
     {
         using var client = factory.CreateClient();
-        var email = Accounts.NewEmail();
+        var email = AccountData.NewEmail();
         await client.RegisterNewAsync(email);
 
         using var request = WithBrowserHeaders(
