@@ -1,5 +1,6 @@
 'use client'
 
+import { FailureAlert } from '@/components/failure-alert'
 import { Button } from '@/components/ui/button'
 import { authPagePath } from '@/lib/return-path'
 
@@ -13,14 +14,18 @@ import {
 import { useRegister } from './session'
 
 export function SignUpForm() {
-  const { leaving, outcome, errors, passOn, formProps } =
-    useAuthForm(useRegister())
+  const { leaving, outcome, errors, failure, passOn, formProps } = useAuthForm(
+    useRegister(),
+    'sign-up'
+  )
   if (leaving) return null
 
   const passwordErrors = errors.Password ?? []
 
   return (
     <AuthCard title="Sign up">
+      {/* Its action is the form's own button. */}
+      {failure && <FailureAlert message={failure} />}
       <form {...formProps} className="flex flex-col gap-4">
         <FormField
           label="Email"

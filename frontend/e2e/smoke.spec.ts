@@ -15,20 +15,24 @@ const password = 'Smoke-test-1' // gitleaks:allow (made up for this test)
 test('a new player plays the computer, resigns and finds the game in My games', async ({
   page,
 }) => {
-  // Typing waits until the page's script has taken over the form. Under
-  // `next dev`, React's Strict Mode attaches the form's ref twice as it
-  // hydrates, and the ref's clean-up clears the form (auth-form.tsx), so
-  // text typed into the server's HTML before then is lost. The page asks
-  // the API who is signed in only once React has mounted it.
-  const sessionChecked = page.waitForResponse(
-    response => new URL(response.url()).pathname === '/api/auth/me'
-  )
+  // The fields may be typed into before the page's script takes the form
+  // over, and keep what was typed. The press waits until React has the form
+  // (it marks each element it takes over with its own properties): pressed
+  // sooner, the browser would post the form to the page itself.
   await page.goto('/sign-up')
-  await sessionChecked
   const emailField = page.getByLabel('Email')
   const passwordField = page.getByLabel('Password')
   await emailField.fill(email)
   await passwordField.fill(password)
+  await expect
+    .poll(() =>
+      page
+        .locator('form')
+        .evaluate(form =>
+          Object.keys(form).some(key => key.startsWith('__reactProps$'))
+        )
+    )
+    .toBe(true)
   await expect(emailField).toHaveValue(email)
   await expect(passwordField).toHaveValue(password)
   await page.getByRole('button', { name: 'Sign up' }).click()

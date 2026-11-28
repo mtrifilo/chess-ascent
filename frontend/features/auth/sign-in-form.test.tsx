@@ -1,16 +1,18 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Activity } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reloadPage } from '@/lib/page-load'
 import {
   answer,
-  type Reply,
   fillIn,
+  problem,
   renderWithQueries,
+  type Reply,
   routerWith,
   SIGNED_OUT,
+  unreachable,
 } from '@/lib/test-support'
 
 import { SignInForm } from './sign-in-form'
@@ -184,7 +186,7 @@ describe('SignInForm', () => {
   it('clears the fields and the last answer when Next.js hides the page', async () => {
     answer({
       '/api/auth/me': SIGNED_OUT,
-      '/api/auth/sign-in': { status: 401, body: { status: 401 } },
+      '/api/auth/sign-in': problem(401),
     })
     const { rerender } = renderWithQueries(
       <Activity mode="visible">
@@ -199,6 +201,9 @@ describe('SignInForm', () => {
         <SignInForm />
       </Activity>
     )
+    // Next.js shows the page again on a later navigation, never in the same
+    // task that hid it.
+    await act(async () => {})
     rerender(
       <Activity mode="visible">
         <SignInForm />
@@ -231,5 +236,57 @@ describe('SignInForm', () => {
     await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'))
     expect(email).toHaveAccessibleDescription('The Email field is required.')
     expect(email).toHaveFocus()
+  })
+  describe('when the request fails for a reason other than the email or password', () => {
+    // The query cache reports each failure to the console.
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+    })
+    afterEach(() => {
+      vi.mocked(console.error).mockRestore()
+    })
+
+    it.each([
+      ['the API cannot be reached', unreachable],
+      ['the API fails', () => problem(500)],
+      ['the API refuses it', () => problem(403)],
+    ])(
+      'says the visitor was not signed in, keeps the form, and offers no other button, when %s',
+      async (_, reply) => {
+        answer({ '/api/auth/me': SIGNED_OUT, '/api/auth/sign-in': reply() })
+        renderWithQueries(<SignInForm />)
+
+        fillIn('player@example.com', 'right', 'Sign in') // gitleaks:allow (made up for this test)
+
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent('You were not signed in')
+        expect(alert).toHaveTextContent(
+          'The server could not be reached. Try again.'
+        )
+        expect(within(alert).queryByRole('button')).toBeNull()
+        expect(screen.getAllByRole('button')).toHaveLength(1)
+        expect(screen.getByLabelText('Email')).toHaveValue('player@example.com')
+        expect(screen.getByLabelText('Password')).toHaveValue('right') // gitleaks:allow (made up for this test)
+        expect(replace).not.toHaveBeenCalled()
+      }
+    )
+
+    it('signs in when the form is sent again and the API answers', async () => {
+      answer({ '/api/auth/me': SIGNED_OUT, '/api/auth/sign-in': unreachable() })
+      renderWithQueries(<SignInForm />)
+      fillIn('player@example.com', 'right', 'Sign in') // gitleaks:allow (made up for this test)
+      await screen.findByRole('alert')
+
+      answer({
+        '/api/auth/me': SIGNED_OUT,
+        '/api/auth/sign-in': {
+          status: 200,
+          body: { email: 'player@example.com' },
+        },
+      })
+      fillIn('player@example.com', 'right', 'Sign in') // gitleaks:allow (made up for this test)
+
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/play'))
+    })
   })
 })

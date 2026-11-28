@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react'
 
+import { failureMessage } from '@/lib/failure-messages'
+
 import { useAskForHint } from './game-api'
 import {
   nextHalfMoveNumber,
@@ -50,9 +52,15 @@ export function useHint(game: Game, playersTurn: boolean) {
       : undefined
 
   const moveShown = shown?.step === 'move'
+  // A request that failed is told, as a hint is shown, only while the game
+  // is still in the position it was asked for and it is the player's turn.
+  // Pressing the control again asks again, and replaces it.
+  const failed =
+    playersTurn && askForHint.isError && askForHint.variables?.fen === game.fen
 
   return {
     shown,
+    failure: failed ? failureMessage('hint', askForHint.error) : undefined,
     // What the board marks: the piece's square, then both squares and an
     // arrow between them.
     marks: {
@@ -74,8 +82,8 @@ export function useHint(game: Game, playersTurn: boolean) {
       const request = {}
       asking.current = request
       // The promise settles even while nothing observes the mutation, as
-      // when Next.js keeps the page hidden. A failure is reported by the
-      // query cache (query-client.ts); here it only ends the request.
+      // when Next.js keeps the page hidden. A failure is shown through the
+      // mutation's state (`failure`); here it only ends the request.
       askForHint
         .mutateAsync({
           halfMoveNumber: nextHalfMoveNumber(game),

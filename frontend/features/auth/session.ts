@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
+import { RequestFailed } from '@/lib/failure-messages'
 import { reloadPage } from '@/lib/page-load'
 import type { components } from '@/types/api'
 
@@ -54,10 +55,10 @@ async function fetchSession({
   signal: AbortSignal
 }): Promise<Session> {
   const before = client.getQueryData<Session>(SESSION_KEY)
-  const { data, response } = await api.GET('/auth/me', { signal })
+  const { data, error, response } = await api.GET('/auth/me', { signal })
   const session = response.status === 401 ? null : data
   if (session === undefined) {
-    throw new Error(`GET /auth/me answered ${response.status}.`)
+    throw new RequestFailed('GET /auth/me', response.status, error)
   }
   if (!signal.aborted && before && session?.email !== before.email) {
     reloadPage()
@@ -87,9 +88,9 @@ export function useRegister() {
 }
 
 // Signs in or registers, which answer alike: 200 with the account, which
-// becomes the session; 400 with field errors; or `refusal`. The approved
-// screens tell apart only these. Anything else, such as the API being
-// unreachable, is thrown and leaves the form as it was.
+// becomes the session; 400 with field errors; or `refusal`. Anything else,
+// such as the API being unreachable, is thrown, leaves the form as it was,
+// and is shown as the form's failure (lib/failure-messages.ts).
 //
 // The email is trimmed here, so white space typed or pasted around it never
 // reaches the API. The password is sent as typed, and is not kept: the
@@ -119,7 +120,7 @@ function useCredentialsMutation<Refused extends string>(
       }
       if (response.status === refusal.status) return { kind: refusal.kind }
       if (response.status === 400) return invalid(error)
-      throw unexpected(path, response)
+      throw new RequestFailed(`POST ${path}`, response.status, error)
     },
   })
 }
@@ -131,8 +132,10 @@ function useCredentialsMutation<Refused extends string>(
 export function useSignOut() {
   return useMutation({
     mutationFn: async () => {
-      const { response } = await api.POST('/auth/sign-out')
-      if (response.status !== 204) throw unexpected('sign-out', response)
+      const { error, response } = await api.POST('/auth/sign-out')
+      if (response.status !== 204) {
+        throw new RequestFailed('POST /auth/sign-out', response.status, error)
+      }
       reloadPage()
     },
   })
@@ -148,10 +151,4 @@ function invalid(
     kind: 'invalid',
     errors: { Email: errors.Email, Password: errors.Password },
   }
-}
-
-// Names the call and the status only: the request body, which holds the
-// password, never goes into an error.
-function unexpected(call: string, response: Response) {
-  return new Error(`${call} answered ${response.status}.`)
 }

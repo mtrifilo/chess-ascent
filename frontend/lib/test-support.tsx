@@ -1,8 +1,8 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { useRouter } from 'next/navigation'
 import type { Middleware } from 'openapi-fetch'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 
 import { usePageNavItem } from '@/components/layout/page-nav-item'
 import { api } from '@/lib/api'
@@ -17,6 +17,9 @@ export type Reply = { status: number; body?: unknown }
 export type Sent = { call: string; body: unknown }
 
 export const SIGNED_OUT: Reply = { status: 401, body: { status: 401 } }
+
+// An answer with `status` and the API's problem body for it.
+export const problem = (status: number): Reply => ({ status, body: { status } })
 
 export function signedInAs(email: string): Reply {
   return { status: 200, body: { email } }
@@ -76,6 +79,14 @@ function unlessAborted<T>(value: T | Promise<T>, signal: AbortSignal) {
   })
 }
 
+// The answer of a server that cannot be reached: fetch fails. The failure is
+// marked handled at once, since the test hands it over before any request.
+export function unreachable(): Promise<Reply> {
+  const failure = Promise.reject(new TypeError('Failed to fetch'))
+  failure.catch(() => {})
+  return failure
+}
+
 export function calls(sent: Sent[]) {
   return sent.map(request => request.call)
 }
@@ -86,11 +97,10 @@ afterEach(() => {
 })
 
 // Renders with a query cache of its own, so no test sees another's session.
-// Failed queries are not retried, so a test sees a failure at once, unless
-// the test passes a cache of its own, such as one with the app's settings.
+// It is made as the app makes its own, with the same settings.
 export function renderWithQueries(
   ui: React.ReactElement,
-  queryClient = createQueryClient({ queries: { retry: false } })
+  queryClient = createQueryClient()
 ) {
   const result = render(ui, {
     wrapper: ({ children }) => (
@@ -120,4 +130,15 @@ export function fillIn(email: string, password: string, submit: string) {
 // name "Highlighted"; "none" when no page names one.
 export function NamedNavItem() {
   return <output aria-label="Highlighted">{usePageNavItem() ?? 'none'}</output>
+}
+
+// Fakes the clock that timers and Date read, and nothing else: promises and
+// microtasks run as they do in the browser, so requests still settle.
+export function fakeClock() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+}
+
+// Moves the faked clock on by `ms`, and lets React render what that changes.
+export function passTime(ms: number) {
+  return act(() => vi.advanceTimersByTimeAsync(ms))
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { opposite } from '@lichess-org/chessground/util'
-import { ArrowUpDownIcon, CircleAlertIcon } from 'lucide-react'
+import { ArrowUpDownIcon } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -10,9 +10,11 @@ import {
   ChessBoard,
   type BoardMove,
 } from '@/components/chess-board/chess-board'
+import { FailureAlert } from '@/components/failure-alert'
 import { useNavItemForPage } from '@/components/layout/page-nav-item'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { NotLoaded } from '@/components/not-loaded'
 import { Button } from '@/components/ui/button'
+import { failureMessage } from '@/lib/failure-messages'
 import { cn } from '@/lib/utils'
 
 import { useComputerThinking } from './computer-thinking'
@@ -49,16 +51,33 @@ import { ResignConfirm } from './resign-confirm'
 // on phones) the game's status or result, the move list and the controls.
 //
 // It is under Play, as drawn, whether the game is being played or is over,
-// once the game has loaded. Until then nothing shows, not even the item in
-// the top bar, since a game that is already over opens as a replay instead
-// (game-route.tsx), and the page does not flash a starting position. A game
-// the player does not have shows the site's not-found page.
+// once the game has loaded. Until then it shows only "Loading…", or why the
+// game could not be loaded, and no item in the top bar, since a game that is
+// already over opens as a replay instead (game-route.tsx), and the page does
+// not flash a starting position. A game the player does not have shows the
+// site's not-found page.
 export function GameScreen({ id }: { id: string }) {
   const { data: game } = useGame(id)
   useNavItemForPage(game ? '/play' : undefined)
   if (game === null) notFound()
-  if (!game) return null
+  if (!game) return <GameNotLoaded id={id} />
   return <LoadedGame game={game} />
+}
+
+// The game's read state, in a component of its own, so that once the game
+// has loaded, its reads running again in the background do not render the
+// screen again; both share the game's one cached read.
+function GameNotLoaded({ id }: { id: string }) {
+  const { error, isFetching, refetch } = useGame(id)
+  return (
+    <NotLoaded
+      place="game"
+      error={error}
+      reading={isFetching}
+      onTryAgain={() => void refetch()}
+      className="mx-auto"
+    />
+  )
 }
 
 // A promotion waiting for the player's choice of piece, with the position it
@@ -133,6 +152,14 @@ function LoadedGame({ game }: { game: Game }) {
     !finished && playMove.isError && playMove.variables.fen === game.fen
       ? playMove.variables.uci
       : undefined
+  const moveFailure = failedMove
+    ? failureMessage('move', playMove.error)
+    : undefined
+  // A failed resignation is told while the game is still being played; its
+  // way to try again is the confirmation's Resign, and Cancel forgets it.
+  const resignFailure = finished
+    ? undefined
+    : failureMessage('resign', resign.error)
 
   const status = thinking
     ? {
@@ -175,6 +202,7 @@ function LoadedGame({ game }: { game: Game }) {
 
   function cancelResign() {
     if (resignSent.current) return
+    if (resign.isError) resign.reset()
     // The Resign control is back in the page once this returns.
     flushSync(() => setConfirmingResign(false))
     resignControl.current?.focus()
@@ -236,7 +264,15 @@ function LoadedGame({ game }: { game: Game }) {
       <div className="flex flex-col gap-3 pt-4 md:w-90 md:shrink-0 md:gap-4 md:rounded-md md:border md:bg-card md:p-4">
         {finished ? <ResultPanel game={game} /> : <GameStatus {...status} />}
         {hintUsed && <HintUsed className="self-start">{hintUsed}</HintUsed>}
-        {failedMove && <MoveFailed onTryAgain={() => send(failedMove)} />}
+        {failedMove && moveFailure && (
+          <FailureAlert
+            message={moveFailure}
+            onAction={() => send(failedMove)}
+          />
+        )}
+        {resignFailure && <FailureAlert message={resignFailure} />}
+        {/* Its action is the Hint button. */}
+        {hint.failure && <FailureAlert message={hint.failure} />}
         {/* The controls, or the resign confirmation in their place: below
             the move list from `md` up, above it on phones. A game that ends
             while the confirmation is open, in another tab say, shows its
@@ -321,31 +357,5 @@ function ResultPanel({ game }: { game: Game }) {
       </div>
       <NewGameLink />
     </div>
-  )
-}
-
-// One alert for a move the API refused and for one that never reached it.
-// Its text is set on 20px lines, as drawn.
-function MoveFailed({ onTryAgain }: { onTryAgain: () => void }) {
-  return (
-    <Alert variant="destructive" className="gap-y-2">
-      <CircleAlertIcon aria-hidden />
-      <AlertTitle className="tracking-normal">
-        Your move was not sent
-      </AlertTitle>
-      <AlertDescription className="gap-2 [&_p]:leading-5">
-        <p>
-          The connection to the server was lost. The board shows the position
-          before your move.
-        </p>
-        <Button
-          variant="outline"
-          className="h-12.75 px-4 text-foreground md:h-8 md:px-2"
-          onClick={onTryAgain}
-        >
-          Try again
-        </Button>
-      </AlertDescription>
-    </Alert>
   )
 }

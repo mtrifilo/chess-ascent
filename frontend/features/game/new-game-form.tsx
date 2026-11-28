@@ -2,11 +2,13 @@
 
 import { colors } from '@lichess-org/chessground/types'
 import { useRouter } from 'next/navigation'
-import { useId, useState, useTransition } from 'react'
+import { useId, useLayoutEffect, useRef, useState, useTransition } from 'react'
 
 import type { Side } from '@/components/chess-board/chess-board'
+import { FailureAlert } from '@/components/failure-alert'
 import { PageHeading } from '@/components/layout/page-heading'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { failureMessage } from '@/lib/failure-messages'
 import { cn } from '@/lib/utils'
 
 import { useCreateGame } from './game-api'
@@ -26,7 +28,7 @@ import {
 // second game, nor can the choices change from those sent: the
 // navigation runs as a transition, which is pending until it commits. Should
 // the API not answer with a game, the form stays as it was, choices
-// included, and the query cache reports why in the browser console.
+// included, and says why under its heading; "Start game" tries again.
 export function NewGameForm() {
   const router = useRouter()
   const createGame = useCreateGame()
@@ -37,9 +39,32 @@ export function NewGameForm() {
   )
   const strengthHintId = useId()
   const starting = createGame.isPending || opening
+  const failure = failureMessage('new-game', createGame.error)
+  // Next.js keeps this page, hidden, when the player leaves it and shows it
+  // again as it was. A failure already shown when the page is hidden is
+  // forgotten then, so it does not stand over the form on the player's
+  // return. A game still being started is left alone: if it is answered
+  // after the player comes back, the form shows it pending until then and
+  // opens the game; if it is answered while the page is hidden, the game is
+  // not opened (it is in My games) and the form is ready again, and a
+  // failure answered then is shown on return, as it is what happened.
+  const failed = useRef(false)
+  useLayoutEffect(() => {
+    failed.current = createGame.isError
+  })
+  const { reset } = createGame
+  useLayoutEffect(
+    () => () => {
+      if (failed.current) reset()
+    },
+    [reset]
+  )
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    // The new attempt replaces the last failure at once, so hiding the page
+    // before React renders it pending does not reset the attempt.
+    failed.current = false
     createGame.mutate(
       { playerSide, strength },
       {
@@ -54,6 +79,7 @@ export function NewGameForm() {
       className="mx-auto flex flex-col gap-6 md:w-120 md:rounded-md md:border md:bg-card md:p-6"
     >
       <PageHeading className="text-display-s">New game</PageHeading>
+      {failure && <FailureAlert message={failure} />}
       <Choices
         legend="Play as"
         options={colors}

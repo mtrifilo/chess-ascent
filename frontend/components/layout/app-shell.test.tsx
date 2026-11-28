@@ -1,14 +1,17 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { usePathname } from 'next/navigation'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reloadPage } from '@/lib/page-load'
 import {
   answer,
   calls,
+  problem,
   renderWithQueries,
+  type Reply,
   SIGNED_OUT,
   signedInAs,
+  unreachable,
 } from '@/lib/test-support'
 
 import { AppShell } from './app-shell'
@@ -108,27 +111,83 @@ describe('AppShell', () => {
     expect(calls(sent)).toContain('POST /api/auth/sign-out')
   })
 
-  it('stays signed in, and reports why, when the API refuses to sign out', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const trigger = await renderSignedIn()
-    const sent = answer({
-      ...signedIn,
-      '/api/auth/sign-out': { status: 403, body: { status: 403 } },
+  describe('when signing out fails', () => {
+    // The query cache reports each failure to the console.
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+    })
+    afterEach(() => {
+      vi.mocked(console.error).mockRestore()
     })
 
-    fireEvent.keyDown(trigger, { key: 'Enter' })
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+    async function signOutWith(reply: Reply | Promise<Reply>) {
+      const trigger = await renderSignedIn()
+      const sent = answer({ ...signedIn, '/api/auth/sign-out': reply })
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+      return { trigger, sent }
+    }
 
-    await waitFor(() =>
-      expect(calls(sent)).toContain('POST /api/auth/sign-out')
+    it.each([
+      ['the API refuses it', () => problem(403)],
+      ['the API cannot be reached', unreachable],
+    ])(
+      'stays signed in and says so in the menu, with no button, when %s',
+      async (_, reply) => {
+        const { sent } = await signOutWith(reply())
+
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent('You are still signed in')
+        expect(alert).toHaveTextContent(
+          'The server could not be reached. Try again.'
+        )
+        expect(within(alert).queryByRole('button')).toBeNull()
+        expect(within(screen.getByRole('menu')).getByRole('alert')).toBe(alert)
+        expect(calls(sent)).toContain('POST /api/auth/sign-out')
+        expect(reloadPage).not.toHaveBeenCalled()
+        expect(console.error).toHaveBeenCalled()
+      }
     )
-    await waitFor(() =>
-      expect(consoleError).toHaveBeenCalledWith(
-        new Error('sign-out answered 403.')
+
+    it('signs out when Sign out is chosen again and succeeds', async () => {
+      await signOutWith(problem(500))
+      await screen.findByRole('alert')
+
+      answer({ ...signedIn, '/api/auth/sign-out': { status: 204 } })
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+
+      await waitFor(() => expect(reloadPage).toHaveBeenCalledOnce())
+    })
+
+    it('does not show a failure that arrived after the menu closed', async () => {
+      let settle!: (reply: Reply) => void
+      const { trigger, sent } = await signOutWith(
+        new Promise<Reply>(resolve => (settle = resolve))
       )
-    )
-    expect(reloadPage).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: EMAIL })).toBeInTheDocument()
-    consoleError.mockRestore()
+      await waitFor(() =>
+        expect(calls(sent)).toContain('POST /api/auth/sign-out')
+      )
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+
+      settle(problem(500))
+      await waitFor(() => expect(console.error).toHaveBeenCalled())
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+
+      await screen.findByRole('menu')
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('forgets the failure when the menu closes', async () => {
+      const { trigger } = await signOutWith(problem(500))
+      await screen.findByRole('alert')
+
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+
+      await screen.findByRole('menu')
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
   })
 })

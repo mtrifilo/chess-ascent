@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
+import { RequestFailed } from '@/lib/failure-messages'
 
 import type {
   BoardMove,
@@ -42,13 +43,13 @@ export function useGame(id: string) {
   return useQuery({
     queryKey: gameKey(id),
     queryFn: async ({ signal }): Promise<Game | null> => {
-      const { data, response } = await api.GET('/games/{id}', {
+      const { data, error, response } = await api.GET('/games/{id}', {
         params: { path: { id } },
         signal,
       })
       if (data) return data
       if (response.status === 404) return null
-      throw new Error(`GET /games/{id} answered ${response.status}.`)
+      throw new RequestFailed('GET /games/{id}', response.status, error)
     },
   })
 }
@@ -63,12 +64,11 @@ export type NewGame = { playerSide: Side; strength: OpponentStrength }
 export function useCreateGame() {
   const queryClient = useQueryClient()
   return useMutation({
-    networkMode: 'always',
     mutationFn: async ({ playerSide, strength }: NewGame): Promise<Game> => {
-      const { data, response } = await api.POST('/games', {
+      const { data, error, response } = await api.POST('/games', {
         body: { playerSide, opponent: { kind: 'computer', strength } },
       })
-      if (!data) throw new Error(`POST /games answered ${response.status}.`)
+      if (!data) throw new RequestFailed('POST /games', response.status, error)
       queryClient.setQueryData(gameKey(data.id), data)
       return data
     },
@@ -98,10 +98,6 @@ export type MoveOutcome = 'played' | 'reloaded' | 'signed-out'
 // whose answer was lost may have been saved all the same. The read is not
 // waited for: the failure is reported at once.
 //
-// The mutations here are sent even when the browser reports itself offline
-// (`networkMode: 'always'`), so that a move fails at once, as the screen
-// describes, rather than waiting unseen for the connection to come back.
-//
 // A move is sent with the half-move number the screen expects it to be, so
 // the API refuses it (409) rather than playing it in a position the screen
 // has not shown. It also carries the position it was made in (`fen`), which
@@ -114,7 +110,6 @@ export function usePlayMove(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: moveKey(id),
-    networkMode: 'always',
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: gameKey(id) })
     },
@@ -152,7 +147,6 @@ export function useResign(id: string, onSettled?: () => void) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: resignKey(id),
-    networkMode: 'always',
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: gameKey(id) })
     },
@@ -177,7 +171,11 @@ async function recordAnswer(
   queryClient: QueryClient,
   id: string,
   request: string,
-  { data, response }: { data?: Game; response: Response }
+  {
+    data,
+    error,
+    response,
+  }: { data?: Game; error?: unknown; response: Response }
 ): Promise<'recorded' | 'reloaded' | 'signed-out'> {
   if (data) {
     await queryClient.cancelQueries({ queryKey: gameKey(id) })
@@ -189,7 +187,7 @@ async function recordAnswer(
     return 'reloaded'
   }
   if (response.status === 401) return 'signed-out'
-  throw new Error(`${request} answered ${response.status}.`)
+  throw new RequestFailed(request, response.status, error)
 }
 
 // How a request for a hint ended, besides failing, which is thrown: the
@@ -211,21 +209,15 @@ export type HintRequest = { halfMoveNumber: number; fen: string }
 // positions, which only the game itself reports, so the game is read again;
 // the hint is shown without waiting for that read.
 //
-// A failed request is not retried, so the control is ready again at once and
-// the player may press it again. That is a mutation's default, unlike a
-// query's three retries over seconds, and `retry: false` states it here so
-// that no default given to the query client changes it. It is sent even when
-// the browser reports itself offline, so that it fails at once rather than
-// waiting unseen.
+// A failed request is not retried (query-client.ts), so the control is ready
+// again at once and the player may press it again.
 export function useAskForHint(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    networkMode: 'always',
-    retry: false,
     mutationFn: async ({
       halfMoveNumber,
     }: HintRequest): Promise<HintOutcome> => {
-      const { data, response } = await api.POST('/games/{id}/hints', {
+      const { data, error, response } = await api.POST('/games/{id}/hints', {
         params: { path: { id } },
         body: { halfMoveNumber },
       })
@@ -235,7 +227,7 @@ export function useAskForHint(id: string) {
       if (data) return { from: data.from as Square, to: data.to as Square }
       if (response.status === 409) return 'reloaded'
       if (response.status === 401) return 'signed-out'
-      throw new Error(`POST /games/{id}/hints answered ${response.status}.`)
+      throw new RequestFailed('POST /games/{id}/hints', response.status, error)
     },
   })
 }
