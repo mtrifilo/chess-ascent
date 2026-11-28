@@ -196,6 +196,12 @@ export function playerName(game: Players, side: Side): string {
   return `Maia ${game.opponent.strength}`
 }
 
+// The status heading while the computer replies, such as "Maia 800 is
+// thinking".
+export function thinkingText(game: Players, side: Side): string {
+  return `${playerName(game, side)} is thinking`
+}
+
 // The heading of the result panel.
 export function resultTitle(game: Game, result: Result): string {
   const side = winner(result)

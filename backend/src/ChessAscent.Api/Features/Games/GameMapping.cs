@@ -36,6 +36,8 @@ internal static class GameMapping
                 $"The board for game {game.Id} has played {positions.Count} moves, but the game has {game.Moves.Count}.");
         }
 
+        // One list of legal moves, notation included, feeds all three fields
+        // that describe them, so the rules are asked once per response.
         var legalMoves = game.Status == GameProgress.Ongoing ? board.LegalMoves() : [];
         return new GameResponse(
             game.Id,
@@ -49,6 +51,7 @@ internal static class GameMapping
             [.. game.Moves.Select((move, index) => new MoveResponse(index + 1, move.Uci, move.San, positions[index]))],
             DestinationsByOrigin(legalMoves),
             Promotions(legalMoves),
+            [.. legalMoves.Select(move => new LegalMoveResponse(move.Uci, move.San))],
             game.HintCount,
             game.UpdatedAt);
     }

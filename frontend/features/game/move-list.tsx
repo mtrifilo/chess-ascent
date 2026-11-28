@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
 
-import { moveRows, type Game } from './game-state'
+import { moveRows, sideLabel, type Game } from './game-state'
 
 const cellClass = 'h-7 px-2 font-data text-data-m font-normal'
 const headClass =
@@ -13,7 +13,9 @@ const headClass =
 // The moves in standard notation, two to a numbered row, with one marked:
 // the latest, or the one whose half-move number is `current`. Given
 // `onSelect`, each move is a button that reports its half-move number, 44px
-// tall on phones for touch.
+// tall on phones for touch. A button is named by its row's number and its
+// column's side as well as its move, such as "6. Black Ra2", since the same
+// notation can recur in a game and a list of buttons must tell them apart.
 //
 // Where the list is taller than its box (beside the board from `md` up), it
 // scrolls, and keeps the marked move in view. On phones the page scrolls
@@ -99,6 +101,7 @@ export function MoveList({
                       {onSelect && move ? (
                         <button
                           type="button"
+                          aria-label={`${row.number}. ${sideLabel(column === 0 ? 'white' : 'black')} ${move.san}`}
                           aria-current={marked}
                           className="h-11 w-full px-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset md:h-7"
                           onClick={() => onSelect(move.halfMoveNumber)}

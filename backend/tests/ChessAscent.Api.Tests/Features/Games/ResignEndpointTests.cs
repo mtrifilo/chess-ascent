@@ -39,6 +39,7 @@ public sealed class ResignEndpointTests(ApiFactory factory, PostgresFixture post
                 Result = result,
                 EndReason = GameEndReason.Resignation,
                 LegalMoves = new Dictionary<string, IReadOnlyList<string>>(),
+                LegalMovesWithNotation = [],
                 LastActivityAt = resigned.LastActivityAt,
             },
             InStrictOrder);
@@ -90,6 +91,7 @@ public sealed class ResignEndpointTests(ApiFactory factory, PostgresFixture post
                 EndReason = GameEndReason.Resignation,
                 LegalMoves = new Dictionary<string, IReadOnlyList<string>>(),
                 Promotions = [],
+                LegalMovesWithNotation = [],
                 LastActivityAt = resigned.LastActivityAt,
             },
             InStrictOrder);

@@ -77,7 +77,7 @@ test('a new player plays the computer, resigns and finds the game in My games', 
   await expect(
     page.getByRole('heading', { name: 'Maia 800 won' })
   ).toBeVisible()
-  await expect(page.getByText('You resigned.')).toBeVisible()
+  await expect(page.getByText('You resigned.', { exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'My games' }).click()
   const finished = page.getByRole('table', { name: 'Finished' })

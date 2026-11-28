@@ -173,6 +173,7 @@
   ],
   "legalMoves": {},
   "promotions": [],
+  "legalMovesWithNotation": [],
   "hintCount": 0,
   "lastActivityAt": "2026-11-28T03:56:40.308125+00:00"
 }

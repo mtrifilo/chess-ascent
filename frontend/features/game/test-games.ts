@@ -34,8 +34,17 @@ export function game(overrides: Partial<Game> = {}): Game {
     moves: [],
     legalMoves: { e2: ['e3', 'e4'], g1: ['f3', 'h3'] },
     promotions: [],
+    legalMovesWithNotation: [
+      { uci: 'e2e3', san: 'e3' },
+      { uci: 'e2e4', san: 'e4' },
+      { uci: 'g1f3', san: 'Nf3' },
+      { uci: 'g1h3', san: 'Nh3' },
+    ],
     hintCount: 0,
     lastActivityAt: '2026-11-25T18:30:00+00:00',
+    // A game given other legal moves has no notation for them unless it is
+    // given too, rather than the starting position's.
+    ...(overrides.legalMoves && { legalMovesWithNotation: [] }),
     ...overrides,
   }
 }
@@ -46,6 +55,10 @@ export const AFTER_E4 = game({
   sideToMove: 'black',
   moves: [move(1, 'e2e4', 'e4')],
   legalMoves: { e7: ['e6', 'e5'] },
+  legalMovesWithNotation: [
+    { uci: 'e7e5', san: 'e5' },
+    { uci: 'e7e6', san: 'e6' },
+  ],
 })
 
 // The game after 1. e4 e5, White to move: two moves on from the start, as
@@ -55,6 +68,11 @@ export const AFTER_E4_E5 = game({
   fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
   moves: [move(1, 'e2e4', 'e4'), move(2, 'e7e5', 'e5')],
   legalMoves: { g1: ['f3', 'h3', 'e2'] },
+  legalMovesWithNotation: [
+    { uci: 'g1e2', san: 'Ne2' },
+    { uci: 'g1f3', san: 'Nf3' },
+    { uci: 'g1h3', san: 'Nh3' },
+  ],
 })
 
 // White's pawn on e7 can promote on e8, as in the designs.
@@ -63,6 +81,17 @@ export const PROMOTION_GAME = game({
   legalMoves: { e7: ['e8'], e1: ['d1', 'd2', 'e2', 'f2', 'f1'] },
   promotions: [
     { from: 'e7', to: 'e8', pieces: ['queen', 'rook', 'bishop', 'knight'] },
+  ],
+  legalMovesWithNotation: [
+    { uci: 'e1d1', san: 'Kd1' },
+    { uci: 'e1d2', san: 'Kd2' },
+    { uci: 'e1e2', san: 'Ke2' },
+    { uci: 'e1f1', san: 'Kf1' },
+    { uci: 'e1f2', san: 'Kf2' },
+    { uci: 'e7e8b', san: 'e8=B' },
+    { uci: 'e7e8n', san: 'e8=N+' },
+    { uci: 'e7e8q', san: 'e8=Q' },
+    { uci: 'e7e8r', san: 'e8=R' },
   ],
 })
 
@@ -93,4 +122,5 @@ export const FOOLS_MATE = game({
     move(4, 'd8h4', 'Qh4#'),
   ],
   legalMoves: {},
+  legalMovesWithNotation: [],
 })

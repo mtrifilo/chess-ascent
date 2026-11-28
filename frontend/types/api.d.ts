@@ -893,6 +893,14 @@ export interface components {
        */
       promotions: components['schemas']['PromotionResponse'][]
       /**
+       * @description Every legal move of the side to move, in UCI form with its standard
+       *     algebraic notation, ordered by the UCI text, so that a move typed in
+       *     either notation can be matched against it. Each piece a pawn may promote
+       *     to is a move of its own, such as `e7e8q` as `e8=Q` and
+       *     `e7e8n` as `e8=N`. Empty once the game is over.
+       */
+      legalMovesWithNotation: components['schemas']['LegalMoveResponse'][]
+      /**
        * Format: int32
        * @description The number of positions in which the player was given a hint. Asking
        *     again in the same position does not add to it. Above 0, the game is one
@@ -977,6 +985,20 @@ export interface components {
       errors?: {
         [key: string]: string[]
       }
+    }
+    /** @description A move the side to move may play, in both notations. */
+    LegalMoveResponse: {
+      /**
+       * @description The move in UCI coordinate form, as a move request sends it, such as
+       *     `g1f3`, `e1g1` for castling, or `e7e8q`.
+       */
+      uci: string
+      /**
+       * @description The same move in standard algebraic notation, as the list of moves
+       *     played will show it, check or mate mark included, such as `Nf3`,
+       *     `O-O`, `Nbd2` or `e8=Q+`.
+       */
+      san: string
     }
     /** @description A move that has been played. */
     MoveResponse: {
