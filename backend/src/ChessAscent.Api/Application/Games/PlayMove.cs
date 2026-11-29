@@ -23,7 +23,8 @@ internal sealed class PlayMove(ISavedGames savedGames, IChessRules rules, IOppon
     /// <param name="cancellationToken">
     /// Ends whichever wait the call has reached (the load, the computer, the
     /// save); the call then throws <see cref="OperationCanceledException"/>
-    /// and nothing is saved.
+    /// and nothing is saved, unless the save had already been committed, which
+    /// is reported as <see cref="MoveSaved"/>.
     /// </param>
     public async Task<PlayMoveResult> RunAsync(
         string playerId, Guid gameId, string uci, int halfMoveNumber, CancellationToken cancellationToken)

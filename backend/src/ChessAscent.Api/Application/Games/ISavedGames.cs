@@ -114,7 +114,7 @@ public interface ISavedGames
     /// <remarks>
     /// The check of the game and the save are one step that no other append
     /// to the same game can come between, so of two appends made from the
-    /// same loaded game, one is saved and the other gets
+    /// same loaded game, at most one is saved, and when one is, the other gets
     /// <see cref="HalfMoveConflict"/>. Nothing is held between
     /// <see cref="LoadAsync"/> and this call.
     /// </remarks>

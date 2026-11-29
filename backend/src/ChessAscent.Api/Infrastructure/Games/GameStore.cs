@@ -122,7 +122,7 @@ public sealed class GameStore(AppDbContext database, TimeProvider clock) : ISave
     }
 
     /// <inheritdoc/>
-    /// <remarks>One query, with no transaction, which tracks nothing it reads.</remarks>
+    /// <remarks>One query, which begins no transaction of its own and tracks nothing it reads.</remarks>
     public async Task<SavedGame?> LoadAsync(string ownerId, Guid gameId, CancellationToken cancellationToken)
     {
         // LEARN: AsNoTracking turns off EF Core's counterpart of Hibernate's
@@ -268,10 +268,13 @@ public sealed class GameStore(AppDbContext database, TimeProvider clock) : ISave
 
     /// <inheritdoc/>
     /// <remarks>
-    /// The check and the save are one transaction that holds the game's row
-    /// lock from its first statement to its commit. Once the commit has been
-    /// sent it is no longer cancelled, so a save that has happened is always
-    /// reported as one.
+    /// The check and the save are one step, as the interface promises,
+    /// because they are one transaction that holds the game's row lock from
+    /// its first statement to its commit: of two appends made from the same
+    /// loaded game, at most one is saved, and when one is, the other gets
+    /// <see cref="HalfMoveConflict"/>. Once the commit has been sent it is no
+    /// longer cancelled, so a save that has happened is always reported as
+    /// one.
     /// </remarks>
     public async Task<AppendResult> AppendMovesAsync(
         string ownerId,
