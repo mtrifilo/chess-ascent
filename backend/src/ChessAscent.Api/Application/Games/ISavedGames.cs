@@ -114,11 +114,9 @@ public interface ISavedGames
     /// <remarks>
     /// The check of the game and the save are one step that no other append
     /// to the same game can come between, so of two appends made from the
-    /// same loaded game, at most one is saved, and when one is, the other gets
-    /// <see cref="HalfMoveConflict"/>, or <see cref="GameFinished"/> when the
-    /// saved moves, or a resignation after them, ended the game. Nothing is
-    /// held between
-    /// <see cref="LoadAsync"/> and this call.
+    /// same loaded game, at most one is saved; an append that is not saved
+    /// gets one of the other results above, as the game stands when it is
+    /// checked. Nothing is held between <see cref="LoadAsync"/> and this call.
     /// </remarks>
     Task<AppendResult> AppendMovesAsync(
         string ownerId,

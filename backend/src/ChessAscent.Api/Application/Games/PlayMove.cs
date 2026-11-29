@@ -21,11 +21,9 @@ internal sealed class PlayMove(ISavedGames savedGames, IChessRules rules, IOppon
     /// <param name="uci">The player's move as sent, which the chess rules read.</param>
     /// <param name="halfMoveNumber">The half-move number the player's move is meant to have.</param>
     /// <param name="cancellationToken">
-    /// Ends whichever wait the call has reached (the load, the computer, the
-    /// save until it sends its commit); the call then throws
-    /// <see cref="OperationCanceledException"/> and nothing is saved. A save
-    /// that has sent its commit finishes, and is reported as
-    /// <see cref="MoveSaved"/>.
+    /// Passed to the load, the computer and the save. A call it ends throws
+    /// <see cref="OperationCanceledException"/> and has saved nothing; a save
+    /// that completes despite it is reported as <see cref="MoveSaved"/>.
     /// </param>
     public async Task<PlayMoveResult> RunAsync(
         string playerId, Guid gameId, string uci, int halfMoveNumber, CancellationToken cancellationToken)
@@ -99,8 +97,8 @@ internal sealed class PlayMove(ISavedGames savedGames, IChessRules rules, IOppon
     // out. A move posted again after the first was saved is refused before
     // the computer is asked, by its half-move number. Two posts of the same
     // move that overlap both ask the computer; the second to reach the save
-    // finds the first's moves saved, and is refused with HalfMoveConflict,
-    // or with GameFinished when those moves ended the game (both are a 409).
+    // finds the first's moves saved, and is refused: with HalfMoveConflict,
+    // or with GameFinished if the game is over by then (both are a 409).
     // How the game store makes its check and save one step, with a row lock
     // held for its own short transaction, is in GameStore.AppendMovesAsync.
     private async Task<PlayMoveResult> ReplyAndSaveAsync(
