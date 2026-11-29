@@ -1,7 +1,6 @@
-using ChessAscent.Api.Domain.Games;
 using ChessAscent.Chess;
 
-namespace ChessAscent.Api.Application.Games;
+namespace ChessAscent.Api.Domain.Games;
 
 /// <summary>A game as a list of games shows it: what it is and where it stands, without its moves.</summary>
 /// <param name="Id">The game's id.</param>
@@ -28,8 +27,3 @@ public sealed record GameSummary(
     int HalfMoveCount,
     int HintCount,
     DateTimeOffset UpdatedAt);
-
-/// <summary>One page of a player's games, and where the next one starts.</summary>
-/// <param name="Games">The games, most recent activity first.</param>
-/// <param name="Next">Where the next page starts; <c>null</c> when this is the last page.</param>
-public sealed record GameSummaryPage(IReadOnlyList<GameSummary> Games, GameListCursor? Next);

@@ -1,3 +1,4 @@
+using ChessAscent.Api.Application.Games;
 using ChessAscent.Api.Infrastructure.Database;
 using ChessAscent.Api.Infrastructure.Engine;
 using ChessAscent.Api.Infrastructure.Games;
@@ -22,9 +23,10 @@ using ChessAscent.Api.Web.Security;
 //     security filter chain, springdoc's API document).
 //   - Application/ is the place of the @Service layer: what the application
 //     does for a player, and the interfaces it needs from outside the
-//     process, such as an opponent and a source of hints. None of its
-//     classes is registered in the container as a service: its interfaces
-//     are, each with an implementation from Infrastructure/.
+//     process, such as an opponent and a source of hints. Its use cases
+//     are registered in the container by Application/ itself (see
+//     GameUseCaseServices), and its interfaces by Infrastructure/, each with
+//     an implementation from there.
 //   - Domain/ is the domain package: the application's concepts and their
 //     rules, with no reference to a web framework, a database or a process,
 //     only to .NET and ChessAscent.Chess.
@@ -38,12 +40,12 @@ using ChessAscent.Api.Web.Security;
 // layered Spring application, where the service package depends on the
 // package that talks to the outside: IOpponent and IHintProvider live in
 // Application/, and Infrastructure/ depends on Application/ to implement
-// them (dependency inversion, or "ports and adapters"). The saved-games
-// store has no such interface: GameStore is a concrete class in
-// Infrastructure/, used directly. This file stands outside the four and
-// wires them together: it calls the service registration, middleware and
-// endpoint methods of Infrastructure/ and Web/, and runs the database
-// migration.
+// them (dependency inversion, or "ports and adapters"). The saved games
+// are reached the same way, through ISavedGames, which GameStore in
+// Infrastructure/ implements. This file stands outside the four and
+// wires them together: it calls the service registration methods of
+// Application/, Infrastructure/ and Web/ and the middleware and endpoint
+// methods of Infrastructure/ and Web/, and runs the database migration.
 //
 // Two differences from Java. A namespace is not tied to a directory as a
 // package is; this project names each namespace after its folder
@@ -52,13 +54,15 @@ using ChessAscent.Api.Web.Security;
 // compiler accepts a reference in any direction, and `internal` (visible
 // anywhere in the assembly, wider than package-private) spans all of them.
 // The direction is a convention: neither the build nor a test checks it,
-// and several files break it. The game endpoints take GameStore from
-// Infrastructure/ directly, as a controller calling a repository would;
+// and several files break it. The hint and resignation endpoints take
+// GameStore from Infrastructure/ directly, as a controller calling a
+// repository would;
 // the account services wire Identity to the database from Web/; the
 // registration code in Infrastructure/ tags its readiness checks with
 // HealthEndpoints.ReadinessTag from Web/; and IOpponent, IHintProvider and
-// SavedGame in Application/ import Infrastructure/ namespaces so that
-// their doc comments can link to the classes that implement or store them.
+// the results of the saved games' operations in Application/ import
+// Infrastructure/ namespaces so that their doc comments can link to the
+// classes that implement them.
 
 // LEARN: This file has no class and no `static void Main`. C# allows one file
 // per application to hold "top-level statements": the compiler wraps them in
@@ -102,7 +106,9 @@ builder.Configuration.AddFairyStockfishInstallation(builder.Environment.ContentR
 // attributes (see AccountContracts). AddJsonConventions sets how bodies are
 // read and written. AddAccounts registers ASP.NET Core Identity, the session
 // cookie and authorization. AddGames registers the store that saves and
-// loads games, and the chess rules. AddOpponent registers the computer
+// loads games, and the chess rules. AddGameUseCases registers the use cases
+// the game endpoints call, which use the store, the chess rules and the
+// opponent. AddOpponent registers the computer
 // opponent, and AddHints the source of hints, both of which play through the
 // engine pool; configuration can put the end-to-end test's stand-in, which
 // needs no engine, in place of the opponent (see OpponentServices).
@@ -115,6 +121,7 @@ builder.Services.AddEnginePool();
 builder.Services.AddApiDocument();
 builder.Services.AddAccounts();
 builder.Services.AddGames();
+builder.Services.AddGameUseCases();
 builder.Services.AddOpponent(builder.Configuration, builder.Environment);
 builder.Services.AddHints();
 

@@ -13,16 +13,12 @@ namespace ChessAscent.Api.Infrastructure.Games;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Ownership is part of every call: each method takes the id of the account
-/// the game belongs to, and a game that belongs to another account behaves
-/// exactly as one that does not exist.
-/// </para>
-/// <para>
-/// It records what it is given and does not check moves against the rules.
-/// The caller rebuilds the game from what <see cref="LoadAsync"/> returns
-/// with <see cref="SavedGameBoards.RebuildBoard"/>, which also refuses a
-/// saved game that is broken, plays the moves on it through
-/// <see cref="IChessGame"/>, and saves the moves and status that produced.
+/// It is the <see cref="ISavedGames"/> the game use cases depend on, whose
+/// documentation states what each of its operations promises: ownership is
+/// part of every call, and the store records what it is given without
+/// checking moves against the rules. The hint and resignation endpoints use
+/// it directly, with <see cref="CountHintAsync"/> and
+/// <see cref="ResignAsync"/>, under the same rules.
 /// </para>
 /// <para>
 /// Scoped, like the <see cref="AppDbContext"/> it uses, and like it not safe
@@ -39,7 +35,7 @@ namespace ChessAscent.Api.Infrastructure.Games;
 // LEARN: TimeProvider is .NET's counterpart of java.time.Clock: code asks it
 // for the time instead of calling DateTimeOffset.UtcNow, so a test can supply
 // one that returns whatever time it needs.
-public sealed class GameStore(AppDbContext database, TimeProvider clock)
+public sealed class GameStore(AppDbContext database, TimeProvider clock) : ISavedGames
 {
     /// <summary>Creates an ongoing game with no moves.</summary>
     /// <param name="ownerId">The id of the account the game belongs to, which must exist.</param>
@@ -51,18 +47,8 @@ public sealed class GameStore(AppDbContext database, TimeProvider clock)
         string ownerId, Side playerSide, Opponent opponent, string startingFen, CancellationToken cancellationToken) =>
         CreateAsync(ownerId, playerSide, opponent, startingFen, [], new Ongoing(), cancellationToken);
 
-    /// <summary>
-    /// Creates a game with the moves already played in it, such as the
-    /// computer's first move when it has White, and its status after them.
-    /// The game and its moves are saved together or not at all.
-    /// </summary>
-    /// <param name="ownerId">The id of the account the game belongs to, which must exist.</param>
-    /// <param name="playerSide">The side the player has.</param>
-    /// <param name="opponent">Who plays the other side.</param>
-    /// <param name="startingFen">The position to start from, which the chess interface has accepted.</param>
-    /// <param name="moves">The moves played from <paramref name="startingFen"/>, oldest first; may be empty.</param>
-    /// <param name="statusAfter">The game's status after the last move, as the chess interface reported it.</param>
-    /// <param name="cancellationToken">Cancels the save, which then saves nothing.</param>
+    /// <inheritdoc/>
+    /// <remarks>One SaveChanges inserts the game and its moves in one transaction.</remarks>
     public async Task<SavedGame> CreateAsync(
         string ownerId,
         Side playerSide,
@@ -135,12 +121,8 @@ public sealed class GameStore(AppDbContext database, TimeProvider clock)
         return ToSavedGame(game);
     }
 
-    /// <summary>Loads a game with its moves.</summary>
-    /// <returns>
-    /// The game, or <c>null</c> when no game with <paramref name="gameId"/>
-    /// belongs to <paramref name="ownerId"/>, whether because there is none
-    /// or because it is someone else's.
-    /// </returns>
+    /// <inheritdoc/>
+    /// <remarks>One query, which begins no transaction of its own and tracks nothing it reads.</remarks>
     public async Task<SavedGame?> LoadAsync(string ownerId, Guid gameId, CancellationToken cancellationToken)
     {
         // LEARN: AsNoTracking turns off EF Core's counterpart of Hibernate's
@@ -168,23 +150,11 @@ public sealed class GameStore(AppDbContext database, TimeProvider clock)
         return game is null ? null : ToSavedGame(game);
     }
 
-    /// <summary>
-    /// One page of the games that belong to <paramref name="ownerId"/> and
-    /// have <paramref name="status"/>, most recent activity first, in one
-    /// query that reads no move rows.
-    /// </summary>
-    /// <param name="ownerId">The id of the account whose games are listed.</param>
-    /// <param name="status">Whether to list the ongoing games or the finished ones.</param>
-    /// <param name="after">
-    /// Where the previous page ended, or <c>null</c> for the first page. The
-    /// page holds the games that come after it in the list's order as they
-    /// stand now.
-    /// </param>
-    /// <param name="pageSize">The most games the page holds, at least 1.</param>
-    /// <param name="cancellationToken">Cancels the query.</param>
+    /// <inheritdoc/>
     /// <remarks>
-    /// Games with the same last activity time are ordered by id, so the order
-    /// is total and the same on every request.
+    /// One query that reads no move rows. Ordering by id among games with the
+    /// same last activity time makes the order total and the same on every
+    /// request.
     /// </remarks>
     public async Task<GameSummaryPage> ListAsync(
         string ownerId, GameProgress status, GameListCursor? after, int pageSize, CancellationToken cancellationToken)
@@ -296,32 +266,14 @@ public sealed class GameStore(AppDbContext database, TimeProvider clock)
         return new GameSummaryPage(rows, new GameListCursor(last.UpdatedAt, last.Id));
     }
 
-    /// <summary>
-    /// Saves one or more moves at the end of a game, and the game's status
-    /// after the last of them, all in one transaction.
-    /// </summary>
-    /// <param name="ownerId">The id of the account the game belongs to.</param>
-    /// <param name="gameId">The game.</param>
-    /// <param name="firstHalfMoveNumber">
-    /// The half-move number of the first move: the
-    /// <see cref="SavedGame.NextHalfMoveNumber"/> of the game the caller loaded
-    /// and played them on.
-    /// </param>
-    /// <param name="moves">The moves in the order they were played, such as the player's move and the computer's reply.</param>
-    /// <param name="statusAfter">The game's status after the last move, as the chess interface reported it.</param>
-    /// <param name="cancellationToken">
-    /// Cancels the save, which then saves nothing. Once the commit has been
-    /// sent it is no longer cancelled, so a save that has happened is always
-    /// reported as one.
-    /// </param>
-    /// <returns>
-    /// <see cref="MovesAppended"/>; <see cref="GameNotFound"/> when no game
-    /// with <paramref name="gameId"/> belongs to <paramref name="ownerId"/>;
-    /// <see cref="GameFinished"/> when the game is over;
-    /// or <see cref="HalfMoveConflict"/> when the game does not have exactly
-    /// <c><paramref name="firstHalfMoveNumber"/> - 1</c> moves, or one of the
-    /// new numbers is already taken. In the last three cases nothing is saved.
-    /// </returns>
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The check and the save are the one step the interface promises
+    /// because they are one transaction that holds the game's row lock from
+    /// its first statement to its commit. Once the commit has been sent it is
+    /// no longer cancelled, so a save that has happened is always reported as
+    /// one.
+    /// </remarks>
     public async Task<AppendResult> AppendMovesAsync(
         string ownerId,
         Guid gameId,
@@ -373,6 +325,8 @@ public sealed class GameStore(AppDbContext database, TimeProvider clock)
         // so appends to one game run one at a time from here on: a second
         // append waits at this statement until this one commits or rolls
         // back, and the count below then sees the moves this one saved.
+        // Reading the game does not wait: in PostgreSQL a row lock blocks
+        // only writes and other locking reads, not a plain SELECT.
         var updated = await database.Games
             .Where(g => g.Id == gameId && g.OwnerId == ownerId && g.Status == GameProgress.Ongoing)
             .ExecuteUpdateAsync(

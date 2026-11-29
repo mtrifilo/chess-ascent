@@ -34,6 +34,31 @@ internal static class ComputerMoves
             ? computer.PlayComputerMoveAsync(board, strength, cancellationToken)
             : Task.FromResult<ComputerTurn>(new NotComputersTurn());
 
+    /// <summary>
+    /// Why the computer cannot play on in <paramref name="game"/>, a computer
+    /// game whose board is <paramref name="board"/>; <c>null</c> when it can.
+    /// </summary>
+    /// <returns>What is wrong, for the log, without any text the game holds.</returns>
+    // The computer's reply is saved with the player's move, so in a computer
+    // game it is the player's turn whenever a move arrives, and the game was
+    // started from the standard position, the only one the opponent plays
+    // from. A game saved otherwise is broken, and the player's move is never
+    // played for the computer's side.
+    public static string? UnplayableReason(SavedGame game, IChessGame board, IChessRules rules)
+    {
+        if (board.SideToMove != game.PlayerSide)
+        {
+            return "it is saved with the computer to move";
+        }
+
+        if (game.StartingFen != rules.NewGame().Fen)
+        {
+            return "it does not start from the standard starting position";
+        }
+
+        return null;
+    }
+
     // Asks the opponent for the next move and plays it on the board if the
     // chess rules accept it. Each case of OpponentReply is mapped by hand,
     // here and nowhere else, so the union never reaches a response, and
