@@ -32,7 +32,8 @@ namespace ChessAscent.Api.Tests;
 // folder (ChessAscent.Api.Web.Games for Web/Games). What the compiled form
 // does not show is listed on TypeReferences;
 // NoSourceFileInAFolderNamesANamespaceItMustNotDependOn reads the source
-// for it, and NoGlobalUsingBringsAFolderNamespaceIntoEveryFile keeps the
+// for it, EverySourceFileIsInOneOfTheFourFoldersOrIsProgramCs leaves no file
+// unread, and NoGlobalUsingBringsAFolderNamespaceIntoEveryFile keeps the
 // source from hiding a namespace behind a global using.
 public sealed partial class DependencyDirectionTests
 {
@@ -64,7 +65,7 @@ public sealed partial class DependencyDirectionTests
     {
         var violations = Api.GetTypes()
             .Where(type => LayerOf(type) is not null)
-            .SelectMany(type => TypeReferences.Of(type)
+            .SelectMany(type => Uses(type)
                 .Select(reference => (Reference: reference, Rule: BrokenRule(type, reference.Target)))
                 .Where(use => use.Rule is not null)
                 .GroupBy(use => (use.Reference.Target, Rule: use.Rule!))
@@ -81,7 +82,8 @@ public sealed partial class DependencyDirectionTests
     // outside them and be used by all four as a way round the rules. The
     // exceptions are Program and the types the compiler and the source
     // generators write, whose names start with '<', which no hand-written
-    // type's can.
+    // type's can. (A file-local type's can, but what a folder's type uses
+    // through one is charged to that type: see Uses.)
     [Fact]
     public void EveryTypeIsInOneOfTheFourFoldersOrIsTheStartUpCodeOrIsGenerated()
     {
@@ -96,34 +98,55 @@ public sealed partial class DependencyDirectionTests
             "These types are in none of Domain/, Application/, Infrastructure/ and Web/. Move each to the folder its job belongs in, with that folder's namespace. A type a source generator wrote whose name does not start with '<' needs a case of its own in IsGenerated.");
     }
 
+    // The source scan below reads each folder's files, so a file outside the
+    // four folders could name any namespace unread, whatever it declares.
+    [Fact]
+    public void EverySourceFileIsInOneOfTheFourFoldersOrIsProgramCs()
+    {
+        var outside = SourceFiles()
+            .Select(file => Path.GetRelativePath(Project, file))
+            .Where(path => path != "Program.cs" && !Layers.Contains(path.Split(Path.DirectorySeparatorChar)[0]))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        FailIfAny(
+            outside,
+            "These source files are in none of Domain/, Application/, Infrastructure/ and Web/. Move each to the folder its job belongs in.");
+    }
+
     // What the compiled form cannot show (a constant, nameof, a doc comment's
     // link, a using directive kept only for one of those) still names the
     // namespace it comes from in the source. So each source file under a
     // folder is read for the name of a namespace its rule does not allow,
-    // whether in a using directive, a qualified name or a comment.
+    // whether in a using directive, a qualified name or a comment, and for an
+    // alias of the project's root namespace, through which any folder's
+    // names could be written without naming the folder.
     [Fact]
     public void NoSourceFileInAFolderNamesANamespaceItMustNotDependOn()
     {
-        var project = Path.Combine(SetUpScripts.RepositoryRoot, "backend", "src", "ChessAscent.Api");
         var violations = new List<string>();
-        foreach (var layer in Layers)
+        foreach (var file in SourceFiles())
         {
-            var (mayUse, rule) = Rules[layer];
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(project, layer), "*.cs", SearchOption.AllDirectories))
+            var path = Path.GetRelativePath(Project, file);
+            var layer = path.Split(Path.DirectorySeparatorChar)[0];
+            if (!Rules.TryGetValue(layer, out var rules))
             {
-                var lines = File.ReadAllLines(file);
-                for (var index = 0; index < lines.Length; index++)
+                continue;
+            }
+
+            var source = Joined(File.ReadAllText(file));
+            foreach (Match match in NamespaceName().Matches(source.Text))
+            {
+                var named = match.Groups["layer"].Value;
+                if (named != layer && !rules.MayUse.Contains(named))
                 {
-                    foreach (Match match in NamespaceName().Matches(lines[index]))
-                    {
-                        var named = match.Groups["layer"].Value;
-                        if (named != layer && !mayUse.Contains(named))
-                        {
-                            violations.Add(
-                                $"{Path.GetRelativePath(project, file)}:{index + 1} names {match.Value}: {rule}.");
-                        }
-                    }
+                    violations.Add($"{path}:{source.LineAt(match.Index)} names {match.Value}: {rules.Rule}.");
                 }
+            }
+
+            foreach (Match match in RootAlias().Matches(source.Text))
+            {
+                violations.Add($"{path}:{source.LineAt(match.Index)} has {match.Value.Trim()}, an alias that hides which folder a name is in.");
             }
         }
 
@@ -132,43 +155,128 @@ public sealed partial class DependencyDirectionTests
             "These lines name a namespace their folder must not depend on, in code or in a comment. In a comment, name the folder as a path (Infrastructure/Games) rather than a type or a <see cref> that needs a using. In code, move the code, or turn the reference round.");
     }
 
-    // A global using, in any file of the project or in its build files,
-    // brings a namespace into every file without any of them naming it, so
-    // a folder could use a constant, a nameof or a doc link from a folder it
-    // must not depend on with nothing in its own source to show it. None may
-    // name one of the four folders' namespaces.
+    // A global using brings a namespace into every file without any of them
+    // naming it, so a folder could use a constant, a nameof or a doc link
+    // from a folder it must not depend on with nothing in its own source to
+    // show it. None may name the project's namespaces. Three places are read:
+    // the source files; every MSBuild file under backend/, for a <Using>
+    // item; and the global usings the build generated from those items, with
+    // MSBuild's properties already replaced by their values.
     [Fact]
     public void NoGlobalUsingBringsAFolderNamespaceIntoEveryFile()
     {
         var backend = Path.Combine(SetUpScripts.RepositoryRoot, "backend");
-        var project = Path.Combine(backend, "src", "ChessAscent.Api");
-        var sources = Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories)
-            .Where(file => !IsBuildOutput(project, file));
-        var buildFiles = Directory.EnumerateFiles(project, "*.csproj")
-            .Concat(Directory.EnumerateFiles(backend, "Directory.Build.*"))
-            .Concat(Directory.EnumerateFiles(Path.Combine(backend, "src"), "Directory.Build.*"));
+        var generated = Directory.EnumerateFiles(Path.Combine(Project, "obj"), "*.GlobalUsings.g.cs", SearchOption.AllDirectories).ToList();
+        generated.Should().NotBeEmpty("the build writes the project's global usings under obj/");
+
         var violations = new List<string>();
-        foreach (var file in sources.Concat(buildFiles))
+        foreach (var file in SourceFiles().Concat(generated))
         {
-            var lines = File.ReadAllLines(file);
-            for (var index = 0; index < lines.Length; index++)
+            var source = Joined(File.ReadAllText(file));
+            foreach (Match match in GlobalUsing().Matches(source.Text))
             {
-                if (GlobalUsingOfAFolder().IsMatch(lines[index]))
+                var target = match.Groups["target"].Value;
+                if (target == "ChessAscent" || target == "ChessAscent.Api" || target.StartsWith("ChessAscent.Api.", StringComparison.Ordinal))
                 {
-                    violations.Add($"{Path.GetRelativePath(backend, file)}:{index + 1}: {lines[index].Trim()}");
+                    violations.Add($"{Path.GetRelativePath(backend, file)}:{source.LineAt(match.Index)}: global using of {target}");
                 }
+            }
+        }
+
+        var buildFiles = Directory.EnumerateFiles(backend, "*.*", SearchOption.AllDirectories)
+            .Where(file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets")
+            .Where(file => !file.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"));
+        foreach (var file in buildFiles)
+        {
+            var text = File.ReadAllText(file);
+            foreach (Match match in UsingItem().Matches(text))
+            {
+                var line = text.AsSpan(0, match.Index).Count('\n') + 1;
+                violations.Add($"{Path.GetRelativePath(backend, file)}:{line}: {Regex.Replace(match.Value, @"\s+", " ")}");
             }
         }
 
         FailIfAny(
             violations,
-            "These lines bring a folder's namespace into every file of the project. Remove them, and write a using in each file that may use that folder.");
+            "These bring a namespace of the project into every file. Remove them, and write a using in each file that may use that folder.");
     }
 
-    private static bool IsBuildOutput(string project, string file)
+    private static readonly string Project = Path.Combine(SetUpScripts.RepositoryRoot, "backend", "src", "ChessAscent.Api");
+
+    // The API project's own source files, without the build's output.
+    private static IEnumerable<string> SourceFiles() =>
+        Directory.EnumerateFiles(Project, "*.cs", SearchOption.AllDirectories)
+            .Where(file => Path.GetRelativePath(Project, file).Split(Path.DirectorySeparatorChar)[0] is not ("bin" or "obj"));
+
+    // The source with the white space around each dot taken out, since C#
+    // allows "ChessAscent . Api" and a name split over lines, and with the
+    // line of each character kept, for the messages.
+    private static (string Text, Func<int, int> LineAt) Joined(string source)
     {
-        var first = Path.GetRelativePath(project, file).Split(Path.DirectorySeparatorChar)[0];
-        return first is "bin" or "obj";
+        var text = new System.Text.StringBuilder(source.Length);
+        var lines = new List<int>(source.Length);
+        var line = 1;
+        for (var index = 0; index < source.Length; index++)
+        {
+            var character = source[index];
+            if (char.IsWhiteSpace(character) && (EndsWithDot(text) || NextNonSpaceIsDot(source, index)))
+            {
+                line += character == '\n' ? 1 : 0;
+                continue;
+            }
+
+            text.Append(character);
+            lines.Add(line);
+            line += character == '\n' ? 1 : 0;
+        }
+
+        return (text.ToString(), at => lines[at]);
+    }
+
+    private static bool EndsWithDot(System.Text.StringBuilder text) => text.Length > 0 && text[^1] == '.';
+
+    private static bool NextNonSpaceIsDot(string source, int index)
+    {
+        while (index < source.Length && char.IsWhiteSpace(source[index]))
+        {
+            index++;
+        }
+
+        return index < source.Length && source[index] == '.';
+    }
+
+    // The types source uses, and, for each type outside the four folders it
+    // uses apart from Program (one the compiler or a generator wrote, such as
+    // a file-local class), the types that one uses in turn, and so on. So no
+    // such type can carry a use from one folder to another: what source uses
+    // through it is charged to source.
+    private static IEnumerable<TypeReference> Uses(Type source)
+    {
+        var seen = new HashSet<Type> { source };
+        var pending = new Queue<(Type Type, string Through)>();
+        pending.Enqueue((source, ""));
+        while (pending.TryDequeue(out var next))
+        {
+            foreach (var reference in TypeReferences.Of(next.Type))
+            {
+                yield return next.Through.Length == 0 ? reference : reference with { Where = $"{reference.Where}, {next.Through}" };
+
+                var target = reference.Target;
+                if (target.Assembly != Api || LayerOf(target) is not null || IsStartUpCode(target))
+                {
+                    continue;
+                }
+
+                var outermost = Outermost(target);
+                foreach (var part in Api.GetTypes().Where(type => Outermost(type) == outermost))
+                {
+                    if (seen.Add(part))
+                    {
+                        pending.Enqueue((part, $"through {Name(part)}, which it uses"));
+                    }
+                }
+            }
+        }
     }
 
     // Fails with every finding on a line of its own, so all of them can be
@@ -253,8 +361,17 @@ public sealed partial class DependencyDirectionTests
     [GeneratedRegex(@"(?<![\w.])(?:global::)?(?:(?:ChessAscent\.)?Api\.(?<layer>Domain|Application|Infrastructure|Web)\b|(?<layer>Domain|Application|Infrastructure|Web)\.(?=[A-Z]))[\w.]*")]
     private static partial Regex NamespaceName();
 
-    // A global using, of any kind (static, or an alias), or an MSBuild
-    // <Using> item, that names a namespace of one of the four folders.
-    [GeneratedRegex(@"(^\s*global\s+using\b.*\bChessAscent\.Api\.(Domain|Application|Infrastructure|Web)\b)|(<Using\b[^>]*\bChessAscent\.Api\.(Domain|Application|Infrastructure|Web)\b)")]
-    private static partial Regex GlobalUsingOfAFolder();
+    // A global using of any kind (static, or an alias), with the namespace
+    // or type it names.
+    [GeneratedRegex(@"\bglobal\s+using\s+(?:static\s+)?(?:\w+\s*=\s*)?(?:global::)?(?<target>[\w.]+)")]
+    private static partial Regex GlobalUsing();
+
+    // A using alias of the project's root namespace, or of ChessAscent.
+    [GeneratedRegex(@"\busing\s+\w+\s*=\s*(?:global::)?ChessAscent(?:\.Api)?\s*;")]
+    private static partial Regex RootAlias();
+
+    // An MSBuild <Using> item that names the project's namespaces, or builds
+    // its name from a property, over as many lines as it takes.
+    [GeneratedRegex(@"<Using\b[^>]*\b(?:Include|Update)\s*=\s*[""'][^""']*(?:ChessAscent|\$\()[^""']*[""'][^>]*>")]
+    private static partial Regex UsingItem();
 }
