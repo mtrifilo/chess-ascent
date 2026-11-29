@@ -54,8 +54,9 @@ using ChessAscent.Api.Web.Security;
 // compiler accepts a reference in any direction, and `internal` (visible
 // anywhere in the assembly, wider than package-private) spans all of them.
 // The direction is a convention: neither the build nor a test checks it,
-// and several files break it. The game endpoints take GameStore from
-// Infrastructure/ directly, as a controller calling a repository would;
+// and several files break it. The hint and resignation endpoints take
+// GameStore from Infrastructure/ directly, as a controller calling a
+// repository would;
 // the account services wire Identity to the database from Web/; the
 // registration code in Infrastructure/ tags its readiness checks with
 // HealthEndpoints.ReadinessTag from Web/; and IOpponent, IHintProvider and

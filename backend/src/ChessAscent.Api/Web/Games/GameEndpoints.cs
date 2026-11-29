@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using ChessAscent.Api.Application.Games;
-using ChessAscent.Api.Application.Opponents;
 using ChessAscent.Api.Domain.Games;
 using ChessAscent.Api.Domain.Opponents;
 using ChessAscent.Api.Infrastructure.Games;
@@ -46,9 +45,9 @@ namespace ChessAscent.Api.Web.Games;
 /// <see cref="MoveConflictDetail"/> when the half-move number is not the
 /// game's next one, or another request saved a move first; 422 when the move
 /// is not legal in the position; 500 when the game is still being played but
-/// its saved form is broken (see SavedGameBoards.RebuildBoard), or it is a
+/// its saved form is broken (see SavedGameBoards.TryRebuildBoard), or it is a
 /// computer game that cannot be played on, because of what is saved or of
-/// what the computer answered (see <see cref="ComputerGameFaultException"/>);
+/// what the computer answered (see <see cref="GameFault"/>);
 /// and 503 with
 /// <see cref="OpponentUnavailableDetail"/> when the computer did not reply.
 /// In every case but 200 nothing is saved, the player's move included.
@@ -404,159 +403,48 @@ public static partial class GameEndpoints
     // away, for instance when the browser tab is closed. A Spring MVC
     // handler is given no such signal: a client that has gone is usually
     // noticed only when the response is written. Here the same token is
-    // passed to every call that waits: the database queries, the opponent,
-    // and through it the wait for a free engine process and for the
-    // engine's answer on its standard output. A cancelled request stops at
-    // whichever wait it has reached with an OperationCanceledException, which
-    // skips the save; and if the cancellation comes just after the computer
-    // has answered, the save refuses to begin (see AppendMovesAsync).
+    // passed through the use case to every call that waits: the database
+    // queries, the opponent, and through it the wait for a free engine
+    // process and for the engine's answer on its standard output. A
+    // cancelled request stops at whichever wait it has reached with an
+    // OperationCanceledException, which skips the save; and if the
+    // cancellation comes just after the computer has answered, the save
+    // refuses to begin (see GameStore.AppendMovesAsync).
     private static async Task<Results<Ok<GameResponse>, ValidationProblem, ProblemHttpResult>> PlayMoveAsync(
         Guid id,
         PlayMoveRequest request,
         ClaimsPrincipal principal,
         UserManager<IdentityUser> users,
-        GameStore store,
-        IChessRules rules,
-        IOpponent computer,
+        PlayMove playMove,
         CancellationToken cancellationToken)
     {
         var playerId = PlayerId(principal, users);
-        var game = await store.LoadAsync(playerId, id, cancellationToken);
-        if (game is null)
-        {
-            return NotFoundProblem();
-        }
 
-        // The saved status decides, because a game can end in ways the
-        // rebuilt board does not see, such as a resignation.
-        if (game.Status == GameProgress.Finished)
-        {
-            return FinishedProblem();
-        }
-
-        // A move meant for another point in the game, such as one sent again
-        // after it was saved, or from a tab showing an older position, is
-        // refused before it is played, even where it would be legal.
         // Validation has refused a missing number.
-        if (request.HalfMoveNumber!.Value != game.NextHalfMoveNumber)
-        {
-            return ConflictProblem();
-        }
+        var halfMoveNumber = request.HalfMoveNumber!.Value;
 
-        var board = game.RebuildBoard(rules);
-        if (game.Opponent.Kind is OpponentKind.Computer)
+        return (await playMove.RunAsync(playerId, id, request.Uci, halfMoveNumber, cancellationToken)) switch
         {
-            RefuseUnplayableComputerGame(game, board, rules);
-        }
-
-        return board.TryPlay(request.Uci) switch
-        {
-            MovePlayed played => await ReplyAndSaveAsync(store, computer, playerId, game, board, played, cancellationToken),
-            MalformedMove => FieldProblem(UciField, MalformedMoveMessage),
-            IllegalMove => TypedResults.Problem(IllegalMoveDetail, statusCode: StatusCodes.Status422UnprocessableEntity),
-            // RebuildBoard refuses a game saved as ongoing whose board is over, so
-            // this does not happen; it gets the answer a finished game gets.
-            GameAlreadyOver => FinishedProblem(),
-        };
-    }
-
-    // The computer's reply is saved with the player's move, so in a computer
-    // game it is the player's turn whenever a move arrives, and the game was
-    // started from the standard position, the only one the opponent plays
-    // from. A game saved otherwise is broken, and the player's move is never
-    // played for the computer's side.
-    private static void RefuseUnplayableComputerGame(SavedGame game, IChessGame board, IChessRules rules)
-    {
-        if (board.SideToMove != game.PlayerSide)
-        {
-            throw new ComputerGameFaultException(game.Id, "it is saved with the computer to move");
-        }
-
-        if (game.StartingFen != rules.NewGame().Fen)
-        {
-            throw new ComputerGameFaultException(game.Id, "it does not start from the standard starting position");
-        }
-    }
-
-    // Asks the computer for its reply when it has one to make, and saves the
-    // player's move with it.
-    //
-    // LEARN: Two requests can play in one game at once: a double click, or
-    // two tabs. JPA offers two ways to keep them from both saving. The
-    // pessimistic way locks the row when the game is read
-    // (LockModeType.PESSIMISTIC_WRITE, SELECT ... FOR UPDATE) and holds the
-    // lock until the save commits. The optimistic way reads without a lock
-    // and has the save check that the row has not changed since (@Version,
-    // with an OptimisticLockException when it has). Here the request is
-    // optimistic: the game is loaded with no transaction and no lock, the
-    // computer is asked, and only then does AppendMovesAsync take the row
-    // lock, for the few milliseconds of its own transaction, and check that
-    // the game still has the number of moves this request found. The
-    // half-move number plays the part of @Version. A lock held from the load
-    // would keep a database connection and transaction open while the engine
-    // thinks, and make every other move in this game wait for the engine; a
-    // slow or dead engine would hold it until the engine timed out. (Reading
-    // the game would not wait: in PostgreSQL a row lock blocks only writes
-    // and other locking reads, not a plain SELECT.) A move posted again after
-    // the first was saved is refused before the computer is asked, by its
-    // half-move number. Two posts of the same move that overlap both ask the
-    // computer; the second to reach the lock finds the first's moves saved,
-    // and is refused with 409.
-    private static async Task<Results<Ok<GameResponse>, ValidationProblem, ProblemHttpResult>> ReplyAndSaveAsync(
-        GameStore store,
-        IOpponent computer,
-        string playerId,
-        SavedGame game,
-        IChessGame board,
-        MovePlayed played,
-        CancellationToken cancellationToken)
-    {
-        // There is no reply to make when the player's move ended the game,
-        // or when nobody plays the other side.
-        return await computer.PlayComputerTurnAsync(game.Opponent, game.PlayerSide, board, cancellationToken) switch
-        {
-            MovePlayed reply => await SaveAsync(store, playerId, game, board, [played.Move, reply.Move], cancellationToken),
-            NotComputersTurn => await SaveAsync(store, playerId, game, board, [played.Move], cancellationToken),
-            OpponentUnavailable => OpponentUnavailableProblem(),
-            OpponentFault fault => throw new ComputerGameFaultException(game.Id, fault.Reason),
-        };
-    }
-
-    // Saves the moves, which have been played on the board, with the status
-    // the board is left in, in one transaction, and answers with the game as
-    // saved, built from what this request played rather than read back, so a
-    // move another request saves just after this one does not appear in this
-    // answer. The hint count is the one the save read under its lock, since
-    // a hint can be counted in this position while the computer thinks.
-    private static async Task<Results<Ok<GameResponse>, ValidationProblem, ProblemHttpResult>> SaveAsync(
-        GameStore store,
-        string playerId,
-        SavedGame game,
-        IChessGame board,
-        IReadOnlyList<PlayedMove> moves,
-        CancellationToken cancellationToken)
-    {
-        return (await store.AppendMovesAsync(
-            playerId, game.Id, game.NextHalfMoveNumber, moves, board.Status, cancellationToken)) switch
-        {
-            MovesAppended saved => TypedResults.Ok(GameMapping.ToResponse(WithMoves(game, moves, saved), board)),
+            MoveSaved saved => TypedResults.Ok(GameMapping.ToResponse(saved.Game, saved.Board)),
             GameNotFound => NotFoundProblem(),
             GameFinished => FinishedProblem(),
             HalfMoveConflict => ConflictProblem(),
+            MalformedMove => FieldProblem(UciField, MalformedMoveMessage),
+            IllegalMove => TypedResults.Problem(IllegalMoveDetail, statusCode: StatusCodes.Status422UnprocessableEntity),
+            OpponentUnavailable => OpponentUnavailableProblem(),
+            GameFault => ServerFaultProblem(),
         };
     }
 
-    // The game as the store has just saved it.
-    private static SavedGame WithMoves(SavedGame game, IReadOnlyList<PlayedMove> moves, MovesAppended saved) =>
-        game with
+    // A computer game the computer cannot play on is broken, as it is for a
+    // move (see ComputerMoves.UnplayableReason).
+    private static void RefuseUnplayableComputerGame(SavedGame game, IChessGame board, IChessRules rules)
+    {
+        if (ComputerMoves.UnplayableReason(game, board, rules) is { } reason)
         {
-            Status = saved.Status,
-            Result = saved.Result,
-            EndReason = saved.EndReason,
-            UpdatedAt = saved.UpdatedAt,
-            HintCount = saved.HintCount,
-            Moves = [.. game.Moves, .. moves],
-        };
+            throw new ComputerGameFaultException(game.Id, reason);
+        }
+    }
 
     // A strength the computer does not offer, or one given for no computer,
     // is refused before any engine is asked.

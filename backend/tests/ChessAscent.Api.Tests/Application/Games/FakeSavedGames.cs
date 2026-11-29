@@ -19,6 +19,10 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
     public const string Create = "create";
     public const string Load = "load";
     public const string List = "list";
+    public const string Append = "append";
+
+    /// <summary>The update time every append this answers by default saves.</summary>
+    public static readonly DateTimeOffset AppendedAt = new(2026, 11, 28, 13, 0, 0, TimeSpan.Zero);
 
     /// <summary>The id of the account that owns <see cref="Stored"/>.</summary>
     public const string OwnerId = "owner-1";
@@ -44,6 +48,17 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
 
     /// <summary>The page every call to <see cref="ListAsync"/> returns.</summary>
     public GameSummaryPage Page { get; set; } = new([], Next: null);
+
+    /// <summary>The arguments of every call to <see cref="AppendMovesAsync"/>, oldest first.</summary>
+    public List<AppendCall> Appended { get; } = [];
+
+    /// <summary>
+    /// Gives the answer to each append. Unless the test sets it, the moves are
+    /// saved, at <see cref="AppendedAt"/>, with a hint count of 2 and the
+    /// game ongoing.
+    /// </summary>
+    public Func<AppendCall, AppendResult> AppendAnswer { get; set; } =
+        _ => new MovesAppended(AppendedAt, GameProgress.Ongoing, Result: null, EndReason: null, HintCount: 2);
 
     /// <summary>The arguments of every call to <see cref="ListAsync"/>, oldest first.</summary>
     public List<(string OwnerId, GameProgress Status, GameListCursor? After, int PageSize)> Listed { get; } = [];
@@ -95,8 +110,13 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
         int firstHalfMoveNumber,
         IReadOnlyList<PlayedMove> moves,
         GameStatus statusAfter,
-        CancellationToken cancellationToken) =>
-        throw new InvalidOperationException("No moves were expected to be saved.");
+        CancellationToken cancellationToken)
+    {
+        Events.Add(Append);
+        var call = new AppendCall(ownerId, gameId, firstHalfMoveNumber, [.. moves], statusAfter);
+        Appended.Add(call);
+        return Task.FromResult(AppendAnswer(call));
+    }
 }
 
 /// <summary>One call to <see cref="FakeSavedGames.CreateAsync"/>.</summary>
@@ -107,6 +127,10 @@ internal sealed record CreateCall(
     string StartingFen,
     IReadOnlyList<PlayedMove> Moves,
     GameStatus StatusAfter);
+
+/// <summary>One call to <see cref="FakeSavedGames.AppendMovesAsync"/>.</summary>
+internal sealed record AppendCall(
+    string OwnerId, Guid GameId, int FirstHalfMoveNumber, IReadOnlyList<PlayedMove> Moves, GameStatus StatusAfter);
 
 /// <summary>Saved games for the use cases' tests, built through the chess interface.</summary>
 internal static class SavedGames

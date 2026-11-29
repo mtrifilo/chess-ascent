@@ -27,6 +27,7 @@ public static class GameUseCaseServices
         services.AddScoped<CreateGame>();
         services.AddScoped<ReadGame>();
         services.AddScoped<ListGames>();
+        services.AddScoped<PlayMove>();
 
         return services;
     }
