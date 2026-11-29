@@ -97,9 +97,9 @@ internal sealed class PlayMove(ISavedGames savedGames, IChessRules rules, IOppon
     // out. A move posted again after the first was saved is refused before
     // the computer is asked, by its half-move number. Two posts of the same
     // move that overlap both ask the computer, and at most one of them is
-    // saved: once the first's moves are saved, the second is refused with
-    // HalfMoveConflict, or with GameFinished if the game is over by then
-    // (both are a 409).
+    // saved: once the first's moves are saved, the second, when it reaches
+    // the save, is refused with HalfMoveConflict, or with GameFinished if the
+    // game is over by then (both are a 409).
     // How the game store makes its check and save one step, with a row lock
     // held for its own short transaction, is in GameStore.AppendMovesAsync.
     private async Task<PlayMoveResult> ReplyAndSaveAsync(
