@@ -1,7 +1,4 @@
 using System.Security.Claims;
-using ChessAscent.Api.Application.Games;
-using ChessAscent.Api.Domain.Games;
-using ChessAscent.Chess;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 
@@ -55,12 +52,10 @@ public static partial class GameEndpoints
         // SecurityFilterChain: no endpoint below runs for a caller who is not
         // signed in, and one added later cannot forget the rule. The
         // authorization middleware answers 401 before the handler or any
-        // filter runs. AddEndpointFilter wraps each endpoint's handler in
-        // SavedGameFaultFilter, and ProducesProblem adds the 401 to each
-        // endpoint's entry in the OpenAPI document.
+        // filter runs. ProducesProblem adds the 401 to each endpoint's entry
+        // in the OpenAPI document.
         var games = endpoints.MapGroup("/games")
             .RequireAuthorization()
-            .AddEndpointFilter<SavedGameFaultFilter>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         // The document learns 200, 201 and 400 from each handler's return
@@ -113,16 +108,6 @@ public static partial class GameEndpoints
         return endpoints;
     }
 
-    // A computer game the computer cannot play on is broken, as it is for a
-    // move (see ComputerMoves.UnplayableReason).
-    private static void RefuseUnplayableComputerGame(SavedGame game, IChessGame board, IChessRules rules)
-    {
-        if (ComputerMoves.UnplayableReason(game, board, rules) is { } reason)
-        {
-            throw new ComputerGameFaultException(game.Id, reason);
-        }
-    }
-
     // The group requires a signed-in player, and the session cookie Identity
     // issues always carries the account id, so a missing one is a bug here
     // rather than something to answer.
@@ -142,9 +127,8 @@ public static partial class GameEndpoints
         TypedResults.Problem(GameFinishedDetail, statusCode: StatusCodes.Status409Conflict);
 
     // The details are in the log, written where the fault was found, and
-    // the answer says nothing of them. SavedGameFaultFilter answers with it
-    // too.
-    internal static ProblemHttpResult ServerFaultProblem() =>
+    // the answer says nothing of them.
+    private static ProblemHttpResult ServerFaultProblem() =>
         TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
 
     // 503 rather than another 4xx or 5xx: the request was right and the
