@@ -10,6 +10,15 @@ public sealed class ChessRules : IChessRules
 
     public LoadResult Load(string initialFen, IReadOnlyList<string> uciMoves)
     {
+        // LEARN: nameof(uciMoves) below is the string "uciMoves", the
+        // parameter's name. The compiler works it out, so it is a
+        // compile-time constant and costs nothing at run time. Java has no
+        // counterpart; there the choice is a string literal, which nothing
+        // checks. Over a literal it has two advantages: a misspelt name does
+        // not compile, and the IDE's rename of the parameter changes it too.
+        // The two ThrowIfNull calls need none: their second parameter is
+        // marked [CallerArgumentExpression], so the compiler passes the text
+        // of the argument, "initialFen" or "uciMoves", by itself.
         ArgumentNullException.ThrowIfNull(initialFen);
         ArgumentNullException.ThrowIfNull(uciMoves);
         if (uciMoves.Contains(null!))

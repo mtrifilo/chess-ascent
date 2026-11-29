@@ -2,9 +2,9 @@
 
 Chess Ascent is licensed under AGPL-3.0-or-later (see `LICENSE`). It builds on the work listed here.
 
-This file records what the project depends on directly: every engine, model, font and asset, and every library that a project file or `package.json` names. Each entry is added in the same pull request that introduces the dependency. Libraries pulled in only by other libraries are not listed here, but the same licence test applies to them: before adding a dependency, check what it brings with it. A component whose licence is not compatible with AGPL-3.0-or-later, or that forbids commercial use, is not added.
+This file records what the project depends on directly: every engine, model, font and asset, every library that a project file or `package.json` names, and the toolchains and continuous-integration tools that build and check it. Each entry is added in the same pull request that introduces the dependency. Libraries pulled in only by other libraries are not listed here, but the same licence test applies to them: before adding a dependency, check what it brings with it. A component whose licence is not compatible with AGPL-3.0-or-later, or that forbids commercial use, is not added.
 
-Library versions are not repeated here, because they would go stale: `backend/Directory.Packages.props` and `frontend/bun.lock` hold them. Engines, models and assets are pinned by hand, so their versions are recorded below.
+Library versions are not repeated here, because they would go stale: `backend/Directory.Packages.props` and `frontend/bun.lock` hold them. Engines, models and assets are pinned by hand, so their versions are recorded below. The toolchains and CI tools are pinned in the files named below, which hold their versions.
 
 ## Engines and models
 
@@ -54,6 +54,27 @@ Run as separate programs in containers. Not linked into Chess Ascent's own code.
 | Component | Version | Source | Licence | How it is used |
 |---|---|---|---|---|
 | PostgreSQL (`postgres` Docker image) | 18.7 | https://www.postgresql.org, image built from https://github.com/docker-library/postgres | PostgreSQL licence; the image's build files are MIT, and it is based on Debian, whose packages carry their own free-software licences | The database: `docker-compose.yml` for development and the API tests' container |
+
+## Toolchains and continuous integration
+
+The tools that build, run and check Chess Ascent: the runtimes and container tools it needs (README.md, "Before you start"; git, make and the C++ compiler it also asks for are usually the operating system's own, Apple's Command Line Tools on macOS or the distribution's packages on Linux, and are not listed), and what the workflow in `.github/workflows/ci.yml` runs or downloads. None of them is committed or distributed with Chess Ascent. The workflow pins each action to a commit, with its release in a comment beside it, and Gitleaks by version and SHA-256.
+
+| Component | Version pinned in | Source | Licence | How it is used |
+|---|---|---|---|---|
+| .NET SDK, with the .NET and ASP.NET Core runtimes | `backend/global.json` (a feature band and later ones; CI installs the newest) | https://github.com/dotnet/dotnet, downloads at https://dotnet.microsoft.com | MIT for the source, and for Microsoft's macOS and Linux distributions, the ones this project's scripts support; Microsoft's Windows distribution is under its .NET Library License (https://github.com/dotnet/core/blob/main/license-information.md) | Builds and tests the back end; the API is built against, and runs on, the ASP.NET Core shared framework it installs |
+| Node.js | `frontend/.node-version` | https://github.com/nodejs/node | MIT, with the licences of its bundled parts listed in its `LICENSE` | Runs Next.js, Vitest and Playwright |
+| Bun | `packageManager` in `frontend/package.json` | https://github.com/oven-sh/bun | MIT for Bun itself; it statically links JavaScriptCore and WebKit (LGPL-2) and other libraries, which its `LICENSE.md` lists with their licences | Installs the front end's packages and runs its scripts |
+| Python | 3.12, 3.13 or 3.14, the reader's own (`scripts/setup-maia.sh` checks the version) | https://github.com/python/cpython | PSF-2.0 (its `LICENSE`, which also carries the earlier BeOpen, CNRI and CWI licences; the licences of the software it incorporates are listed in `Doc/license.rst`) | Runs Maia-3, in the virtual environment `scripts/setup-maia.sh` makes from it |
+| Docker Engine and Docker Compose | Not pinned; the reader's own | https://github.com/moby/moby, https://github.com/docker/compose | Apache-2.0. Docker Desktop, one way of getting them on macOS, is under Docker's own subscription agreement, which requires a paid subscription for larger companies; Docker Engine itself has no such terms | Runs the development database (`docker-compose.yml`) and the test containers |
+| `actions/checkout` | `ci.yml` | https://github.com/actions/checkout | MIT | CI: checks the repository out in every job |
+| `actions/setup-dotnet` | `ci.yml` | https://github.com/actions/setup-dotnet | MIT | CI: installs the .NET SDK that `backend/global.json` names |
+| `actions/setup-node` | `ci.yml` | https://github.com/actions/setup-node | MIT | CI: installs the Node.js that `frontend/.node-version` names |
+| `oven-sh/setup-bun` | `ci.yml` | https://github.com/oven-sh/setup-bun | MIT | CI: installs the Bun that `frontend/package.json` names |
+| `actions/cache` | `ci.yml` | https://github.com/actions/cache | MIT | CI: keeps Bun's package cache between runs |
+| `actions/upload-artifact` | `ci.yml` | https://github.com/actions/upload-artifact | MIT | CI: keeps the end-to-end test's trace and screenshot when it fails |
+| Gitleaks | `GITLEAKS_VERSION` in `ci.yml`, checked against its SHA-256 there | https://github.com/gitleaks/gitleaks | MIT | CI: scans every commit for secrets |
+
+In CI, `bun run playwright install --with-deps --only-shell chromium` also installs, from Ubuntu's package archive, the system libraries that Chromium needs on the runner (Playwright's install script names them); they are Ubuntu packages, under their own free-software licences.
 
 ## Back-end libraries
 
