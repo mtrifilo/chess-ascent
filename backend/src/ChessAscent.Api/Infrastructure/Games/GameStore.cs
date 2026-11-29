@@ -7,8 +7,9 @@ using Microsoft.EntityFrameworkCore;
 namespace ChessAscent.Api.Infrastructure.Games;
 
 /// <summary>
-/// Saves players' games and their moves, ends a game by resignation, loads
-/// games back, and lists a player's games.
+/// Saves players' games and their moves, counts the positions a player had a
+/// hint in, ends a game by resignation, loads games back, and lists a
+/// player's games.
 /// </summary>
 /// <remarks>
 /// <para>

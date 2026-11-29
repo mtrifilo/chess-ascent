@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using ChessAscent.Api.Tests.Infrastructure.Engine;
 
@@ -16,18 +15,36 @@ namespace ChessAscent.Api.Tests;
 // that calls each folder's registration and mapping methods. The exception
 // covers exactly the class the compiler makes of Program.cs's top-level
 // statements, Program, and the classes nested in it (the state machine of
-// its asynchronous Main, and its lambdas), and the first test also fails
-// when a type in a folder uses Program. The registration methods themselves
-// (AddGames, AddAccounts and the rest) sit in the folders and are held to
-// their folder's rule like any other code. There is no other exception.
+// its asynchronous Main, and its lambdas), and
+// NoTypeInAFolderUsesATypeInAFolderItMustNotDependOn also fails when a type
+// in a folder uses Program. The registration methods themselves (AddGames,
+// AddAccounts and the rest) sit in the folders and are held to their
+// folder's rule like any other code. No type of this project is excepted.
+//
+// Only types of this project count: a folder's use of a library is not
+// checked here. So Web/ naming ASP.NET Core Identity's own types
+// (UserManager, SignInManager, IdentityUser), as the accounts endpoints and
+// every games endpoint do to find the signed-in player, needs no exception:
+// Identity is the framework's layer over storage, and the project's code
+// that stores accounts is in Infrastructure/Accounts.
 //
 // A folder is told by namespace, which this project keeps equal to the
-// folder (ChessAscent.Api.Web.Games for Web/Games). Only types of this
-// project count: a folder's use of a library, such as EF Core in Web/, is not
-// checked here. What the compiled form does not show is listed on
-// TypeReferences, and the third test reads the source for it.
+// folder (ChessAscent.Api.Web.Games for Web/Games). What the compiled form
+// does not show is listed on TypeReferences;
+// NoSourceFileInAFolderNamesANamespaceItMustNotDependOn reads the source
+// for it, and NoGlobalUsingBringsAFolderNamespaceIntoEveryFile keeps the
+// source from hiding a namespace behind a global using.
 public sealed partial class DependencyDirectionTests
 {
+    // LEARN: Assembly.GetTypes() lists every type compiled into the
+    // assembly, which Java's reflection cannot do for a jar or a module:
+    // there a tool such as ArchUnit's ClassFileImporter reads the class files
+    // to find them. The list includes the types the compiler makes for you,
+    // nested in the type they come from (a lambda's <>c class, an async
+    // method's <RunAsync>d__3 state machine), which is where the code of
+    // those methods ends up; they are read like any other type. The reader
+    // in TypeReferences is written here rather than taken from a library such
+    // as ArchUnitNET, because the project adds no package for this test.
     private static readonly Assembly Api = typeof(Program).Assembly;
 
     // What each folder may refer to, besides itself, and the rule a
@@ -57,13 +74,14 @@ public sealed partial class DependencyDirectionTests
 
         FailIfAny(
             violations,
-            "These types use a type in a folder their own folder must not depend on. Move the code, or reach it through an interface in Application/.");
+            "These types use a type in a folder their own folder must not depend on. Move the code to a folder its rule lets use what it needs, or turn the reference round: declare what it needs in the inner folder and implement it in the outer one.");
     }
 
     // Every type is in one of the four folders, so that none can sit
     // outside them and be used by all four as a way round the rules. The
     // exceptions are Program and the types the compiler and the source
-    // generators write, which nobody writes by hand.
+    // generators write, whose names start with '<', which no hand-written
+    // type's can.
     [Fact]
     public void EveryTypeIsInOneOfTheFourFoldersOrIsTheStartUpCodeOrIsGenerated()
     {
@@ -75,7 +93,7 @@ public sealed partial class DependencyDirectionTests
 
         FailIfAny(
             outside,
-            "These types are in none of Domain/, Application/, Infrastructure/ and Web/. Move each to the folder its job belongs in, with that folder's namespace.");
+            "These types are in none of Domain/, Application/, Infrastructure/ and Web/. Move each to the folder its job belongs in, with that folder's namespace. A type a source generator wrote whose name does not start with '<' needs a case of its own in IsGenerated.");
     }
 
     // What the compiled form cannot show (a constant, nameof, a doc comment's
@@ -111,7 +129,46 @@ public sealed partial class DependencyDirectionTests
 
         FailIfAny(
             violations,
-            "These lines name a namespace their folder must not depend on, in code or in a comment. Rewrite the reference, or move the code.");
+            "These lines name a namespace their folder must not depend on, in code or in a comment. In a comment, name the folder as a path (Infrastructure/Games) rather than a type or a <see cref> that needs a using. In code, move the code, or turn the reference round.");
+    }
+
+    // A global using, in any file of the project or in its build files,
+    // brings a namespace into every file without any of them naming it, so
+    // a folder could use a constant, a nameof or a doc link from a folder it
+    // must not depend on with nothing in its own source to show it. None may
+    // name one of the four folders' namespaces.
+    [Fact]
+    public void NoGlobalUsingBringsAFolderNamespaceIntoEveryFile()
+    {
+        var backend = Path.Combine(SetUpScripts.RepositoryRoot, "backend");
+        var project = Path.Combine(backend, "src", "ChessAscent.Api");
+        var sources = Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !IsBuildOutput(project, file));
+        var buildFiles = Directory.EnumerateFiles(project, "*.csproj")
+            .Concat(Directory.EnumerateFiles(backend, "Directory.Build.*"))
+            .Concat(Directory.EnumerateFiles(Path.Combine(backend, "src"), "Directory.Build.*"));
+        var violations = new List<string>();
+        foreach (var file in sources.Concat(buildFiles))
+        {
+            var lines = File.ReadAllLines(file);
+            for (var index = 0; index < lines.Length; index++)
+            {
+                if (GlobalUsingOfAFolder().IsMatch(lines[index]))
+                {
+                    violations.Add($"{Path.GetRelativePath(backend, file)}:{index + 1}: {lines[index].Trim()}");
+                }
+            }
+        }
+
+        FailIfAny(
+            violations,
+            "These lines bring a folder's namespace into every file of the project. Remove them, and write a using in each file that may use that folder.");
+    }
+
+    private static bool IsBuildOutput(string project, string file)
+    {
+        var first = Path.GetRelativePath(project, file).Split(Path.DirectorySeparatorChar)[0];
+        return first is "bin" or "obj";
     }
 
     // Fails with every finding on a line of its own, so all of them can be
@@ -171,15 +228,11 @@ public sealed partial class DependencyDirectionTests
 
     // A type the compiler or a source generator wrote, such as an anonymous
     // type, the class behind a collection expression, or the OpenAPI
-    // generator's cache of doc comments.
-    private static bool IsGenerated(Type type)
-    {
-        var outermost = Outermost(type);
-        return outermost.Name.StartsWith('<')
-            || outermost.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
-            || outermost.IsDefined(typeof(System.CodeDom.Compiler.GeneratedCodeAttribute), inherit: false)
-            || outermost.CustomAttributes.Any(attribute => attribute.AttributeType.Name == "EmbeddedAttribute");
-    }
+    // generator's cache of doc comments. Their names start with '<', which a
+    // name in C# cannot, so a hand-written type cannot pass for one; an
+    // attribute such as [GeneratedCode] could be put on any type, and is not
+    // taken as proof.
+    private static bool IsGenerated(Type type) => Outermost(type).Name.StartsWith('<');
 
     private static Type Outermost(Type type)
     {
@@ -195,7 +248,13 @@ public sealed partial class DependencyDirectionTests
 
     // A namespace of one of the four folders, in full, such as
     // ChessAscent.Api.Web.Games, or as code inside the project can also write
-    // it, relative to ChessAscent.Api, such as Web.Games.HintResponse.
-    [GeneratedRegex(@"(?<![\w.])(?:global::)?(?:ChessAscent\.Api\.(?<layer>Domain|Application|Infrastructure|Web)\b|(?<layer>Domain|Application|Infrastructure|Web)\.(?=[A-Z]))[\w.]*")]
+    // it, relative to ChessAscent or to ChessAscent.Api, such as
+    // Api.Web.Games.HintResponse or Web.Games.HintResponse.
+    [GeneratedRegex(@"(?<![\w.])(?:global::)?(?:(?:ChessAscent\.)?Api\.(?<layer>Domain|Application|Infrastructure|Web)\b|(?<layer>Domain|Application|Infrastructure|Web)\.(?=[A-Z]))[\w.]*")]
     private static partial Regex NamespaceName();
+
+    // A global using, of any kind (static, or an alias), or an MSBuild
+    // <Using> item, that names a namespace of one of the four folders.
+    [GeneratedRegex(@"(^\s*global\s+using\b.*\bChessAscent\.Api\.(Domain|Application|Infrastructure|Web)\b)|(<Using\b[^>]*\bChessAscent\.Api\.(Domain|Application|Infrastructure|Web)\b)")]
+    private static partial Regex GlobalUsingOfAFolder();
 }

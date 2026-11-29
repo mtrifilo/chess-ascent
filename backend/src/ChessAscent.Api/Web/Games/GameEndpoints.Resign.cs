@@ -13,7 +13,9 @@ namespace ChessAscent.Api.Web.Games;
 /// game with that id; 409 with <see cref="GameFinishedDetail"/> when the
 /// game is already over, however it ended; and 500 when the game is still
 /// being played but its saved form is broken. In every case but 200 nothing
-/// is saved. It works whoever's turn it is, so it takes no half-move number,
+/// is saved, apart from the 500 for a game found broken only when it is read
+/// back after the resignation (see <see cref="ResignGame.RunAsync"/>). It
+/// works whoever's turn it is, so it takes no half-move number,
 /// and resigning again is safe: the second request gets the 409. How a
 /// resignation and a move sent at the same moment are ordered is in
 /// <see cref="ISavedGames.ResignAsync"/>.

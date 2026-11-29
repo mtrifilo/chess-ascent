@@ -36,11 +36,6 @@ internal sealed class AccountUserStore(AppDbContext context, IdentityErrorDescri
         }
         catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception, UniqueUserNameIndex))
         {
-            // LEARN: `catch ... when (condition)` is an exception filter: the
-            // block runs only if the condition holds, and otherwise the
-            // exception carries on up the stack as if this catch were not
-            // there, with its stack trace untouched. Java has no counterpart;
-            // there you would catch, test and rethrow.
             return IdentityResult.Failed(ErrorDescriber.DuplicateUserName(user.UserName ?? string.Empty));
         }
     }

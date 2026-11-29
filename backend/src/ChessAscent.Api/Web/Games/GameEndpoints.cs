@@ -5,9 +5,10 @@ using Microsoft.AspNetCore.Identity;
 namespace ChessAscent.Api.Web.Games;
 
 /// <summary>
-/// Listing games, creating a game, reading it, playing a move in it, and
-/// resigning it, for the signed-in player's own games only. Against the computer, one request plays the
-/// player's move and the computer's reply.
+/// Listing games, creating a game, reading it, playing a move in it, giving
+/// a hint in it, and resigning it, for the signed-in player's own games only.
+/// Against the computer, one request plays the player's move and the
+/// computer's reply.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -106,6 +107,11 @@ public static partial class GameEndpoints
     // The group requires a signed-in player, and the session cookie Identity
     // issues always carries the account id, so a missing one is a bug here
     // rather than something to answer.
+    //
+    // UserManager and IdentityUser are ASP.NET Core Identity's own types, the
+    // framework's layer over account storage, which Web/ may use as it uses
+    // the rest of ASP.NET Core; the project's code that stores accounts is in
+    // Infrastructure/Accounts.
     private static string PlayerId(ClaimsPrincipal principal, UserManager<IdentityUser> users) =>
         users.GetUserId(principal)
         ?? throw new InvalidOperationException("The signed-in player's session carries no account id.");

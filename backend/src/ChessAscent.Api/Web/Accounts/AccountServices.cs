@@ -10,6 +10,10 @@ public static class AccountServices
     /// the accounts are stored is registered with the database code
     /// (AddAccountStore, which Program.cs calls).
     /// </summary>
+    // Identity's own types are named here and in the endpoints: they are the
+    // framework's layer over account storage, which Web/ uses as it uses the
+    // rest of ASP.NET Core. The project's code that stores accounts is in
+    // Infrastructure/Accounts.
     public static IServiceCollection AddAccounts(this IServiceCollection services)
     {
         // LEARN: ASP.NET Core Identity is the membership library: it stores

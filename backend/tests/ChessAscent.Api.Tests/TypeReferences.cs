@@ -30,9 +30,12 @@ internal readonly record struct TypeReference(Type Target, string Where);
 /// they name a namespace.
 /// </para>
 /// </remarks>
-// LEARN: Reflection works as in Java: a Type is a Class<?>, and
-// GetFields, GetMethods and the rest are getDeclaredFields, getDeclaredMethods
-// and so on. Two things go further than Java's reflection. Generic type
+// LEARN: Reflection works much as in Java: a Type is a Class<?>. GetFields,
+// GetMethods and the rest take BindingFlags, which say which members to
+// return. With no flags they are Java's getFields and getMethods (public
+// members, inherited ones included); with the Declared flags below they are
+// getDeclaredFields and getDeclaredMethods. Leave out both Instance and
+// Static and they return nothing at all. Two things go further than Java's reflection. Generic type
 // arguments are kept at run time (no erasure), so List<Game> is a type of its
 // own whose GetGenericArguments() returns Game. And MethodBody.GetILAsByteArray
 // returns a method's compiled instructions, which Java's reflection does not
@@ -258,8 +261,12 @@ internal static class TypeReferences
             add(attribute.AttributeType, where);
             foreach (var argument in attribute.ConstructorArguments.Concat(attribute.NamedArguments.Select(named => named.TypedValue)))
             {
+                // The argument's own type, such as an enum passed to a
+                // parameter of type object, and a type passed as its value.
+                add(argument.ArgumentType, where);
                 foreach (var value in argument.Value is IEnumerable<CustomAttributeTypedArgument> values ? values : [argument])
                 {
+                    add(value.ArgumentType, where);
                     add(value.Value as Type, where);
                 }
             }

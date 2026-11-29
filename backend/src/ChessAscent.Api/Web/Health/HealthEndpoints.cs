@@ -13,6 +13,8 @@ public static class HealthEndpoints
     /// <summary>
     /// The tag of the checks the readiness endpoint runs:
     /// <see cref="ReadinessChecks.Tag"/>, which the checks register with.
+    /// A new check registers with <see cref="ReadinessChecks.Tag"/>, which
+    /// both Web/ and Infrastructure/ may use.
     /// </summary>
     public const string ReadinessTag = ReadinessChecks.Tag;
 
