@@ -64,11 +64,15 @@ public sealed class EnginePoolHostingTests(PostgresFixture postgres)
     [Fact]
     public async Task TheHostedServiceStopsEveryEngineWithinTheShutdownTimeout()
     {
+        const int processes = 2;
         using var fake = new FakeEngineKind("--ignore-quit");
-        await using var api = Api(FakeEngineKind.Settings(Kind, fake.Options(processes: 2, exitTimeout: TimeSpan.FromMilliseconds(500))));
+        await using var api = Api(FakeEngineKind.Settings(Kind, fake.Options(processes, exitTimeout: TimeSpan.FromMilliseconds(500))));
         using var client = api.CreateClient();
         await ReadinessIsOkAsync(client);
-        var processIds = fake.StartedProcessIds();
+
+        // Readiness needs one working process of the kind, not every one
+        // started, so the test waits for the others before it stops them.
+        var processIds = await fake.WaitForStartedAsync(processes);
         var service = api.Services.GetServices<IHostedService>().OfType<EnginePoolService>().Single();
         var shutdownTimeout = api.Services.GetRequiredService<IOptions<HostOptions>>().Value.ShutdownTimeout;
         using var deadline = new CancellationTokenSource(shutdownTimeout);
@@ -87,16 +91,20 @@ public sealed class EnginePoolHostingTests(PostgresFixture postgres)
     public async Task ShuttingDownTheApplicationLeavesNoEngineProcess()
     {
         // One kind obeys quit; the other ignores it and has to be killed.
+        const int processesOfEachKind = 2;
         using var obeys = new FakeEngineKind();
         using var ignores = new FakeEngineKind("--ignore-quit");
-        var settings = FakeEngineKind.Settings("obeys", obeys.Options(processes: 2))
-            .Concat(FakeEngineKind.Settings("ignores", ignores.Options(processes: 2, exitTimeout: TimeSpan.FromMilliseconds(500))))
+        var settings = FakeEngineKind.Settings("obeys", obeys.Options(processesOfEachKind))
+            .Concat(FakeEngineKind.Settings("ignores", ignores.Options(processesOfEachKind, exitTimeout: TimeSpan.FromMilliseconds(500))))
             .ToDictionary();
         var api = Api(settings);
         using var client = api.CreateClient();
         await ReadinessIsOkAsync(client);
-        var processIds = obeys.StartedProcessIds().Concat(ignores.StartedProcessIds()).ToArray();
-        processIds.Should().HaveCount(4);
+
+        // Readiness needs one working process of each kind, not every one
+        // started, so the test waits for the others before it shuts down.
+        int[] processIds = [.. await obeys.WaitForStartedAsync(processesOfEachKind), .. await ignores.WaitForStartedAsync(processesOfEachKind)];
+        processIds.Should().HaveCount(2 * processesOfEachKind);
 
         await api.DisposeAsync();
 

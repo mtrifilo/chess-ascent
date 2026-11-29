@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using ChessAscent.Api.Infrastructure.Database;
 using ChessAscent.Api.Infrastructure.Engine;
 using ChessAscent.Api.Infrastructure.Hints;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace ChessAscent.Api.Tests;
 
@@ -76,11 +78,68 @@ public sealed class ApiFactory(PostgresFixture postgres) : WebApplicationFactory
         }));
     }
 
+    // base.CreateHost builds the host, which runs Program.cs on a thread of
+    // its own, and then waits for that thread to start it. When start-up
+    // fails, that thread disposes the host as it leaves Program.cs, and if
+    // it does so before the wait has begun, the wait fails with an
+    // ObjectDisposedException in place of the start-up error. The host logs
+    // the error before it disposes itself, so it is thrown from here instead,
+    // as the wait would have thrown it.
     protected override IHost CreateHost(IHostBuilder builder)
     {
+        var startUpFailure = new StartUpFailureLog();
+        builder.ConfigureLogging(logging => logging
+            .AddProvider(startUpFailure)
+            .AddFilter<StartUpFailureLog>(category: null, LogLevel.Error));
+
+        // LEARN: ExceptionDispatchInfo.Throw rethrows an exception that was
+        // thrown somewhere else, here on another thread, and keeps its stack
+        // trace from there, adding this place to it. `throw failure;` would
+        // start the trace again from this line, so the error would seem to
+        // come from here. Java keeps the trace a Throwable recorded when it
+        // was created however it is rethrown, so it has no need of this.
         lock (StartUpLock)
         {
-            return base.CreateHost(builder);
+            try
+            {
+                return base.CreateHost(builder);
+            }
+            catch (ObjectDisposedException) when (startUpFailure.Exception is { } failure)
+            {
+                ExceptionDispatchInfo.Throw(failure);
+                throw;
+            }
+        }
+    }
+
+    /// <summary>Keeps the exception the host logs when it fails to start.</summary>
+    private sealed class StartUpFailureLog : ILoggerProvider, ILogger
+    {
+        // The name of the event the host logs its start-up failure under.
+        private const string StartUpFaulted = "HostedServiceStartupFaulted";
+
+        private Exception? _exception;
+
+        public Exception? Exception => Volatile.Read(ref _exception);
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (eventId.Name == StartUpFaulted && exception is not null)
+            {
+                Interlocked.CompareExchange(ref _exception, exception, null);
+            }
+        }
+
+        public void Dispose()
+        {
         }
     }
 }
