@@ -19,6 +19,20 @@ public static class MaiaInstallation
         MaiaOpponent.EngineKind,
         MaiaOpponent.EngineName,
         "scripts/setup-maia.sh",
+        // LEARN: nameof(EngineKindOptions.ExecutablePath) is the string
+        // "ExecutablePath": the member's name, without what qualifies it. The
+        // compiler works it out, so it is a compile-time constant (it can
+        // initialise a `const`) and costs nothing at run time. Java has no
+        // counterpart; there the choice is a string literal, which nothing
+        // checks, or reflection at run time. Here each key must match a
+        // property of EngineKindOptions, which configuration binds by name: a
+        // misspelt nameof does not compile, and the IDE's rename of the
+        // property changes it too. It is also the usual way to name a
+        // parameter in an exception: new ArgumentException(message,
+        // nameof(kind)). ArgumentNullException.ThrowIfNull(configuration),
+        // in EngineInstallation.AddTo, needs none: its second parameter is marked
+        // [CallerArgumentExpression], so the compiler passes the text of the
+        // argument, "configuration", by itself.
         new Dictionary<string, Func<string, string>>
         {
             // The environment's own interpreter, started directly: through a

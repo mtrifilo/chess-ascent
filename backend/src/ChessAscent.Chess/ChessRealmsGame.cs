@@ -244,15 +244,6 @@ internal sealed class ChessRealmsGame : IChessGame
         _ => throw new InvalidOperationException($"The rules library produced an invalid promotion: {piece}."),
     };
 
-    // LEARN: nameof(result) below is the string "result", the parameter's
-    // name. The compiler works it out, so it is a compile-time constant and
-    // costs nothing at run time. Java has no counterpart; there the choice
-    // is a string literal, which nothing checks. Over a literal it has two
-    // advantages: a misspelt name does not compile, and the IDE's rename of
-    // the parameter changes it too. ArgumentNullException.ThrowIfNull(tags),
-    // in ToPgn above, needs none: its second parameter is marked
-    // [CallerArgumentExpression], so the compiler passes the text of the
-    // argument, "tags", by itself.
     private static Realms.PgnResult ToPgnResult(DeclaredResult result) => result switch
     {
         DeclaredResult.WhiteWins => Realms.PgnResult.WhiteWin,

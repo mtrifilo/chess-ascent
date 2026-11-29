@@ -4,7 +4,7 @@ Chess Ascent is licensed under AGPL-3.0-or-later (see `LICENSE`). It builds on t
 
 This file records what the project depends on directly: every engine, model, font and asset, every library that a project file or `package.json` names, and the toolchains and continuous-integration tools that build and check it. Each entry is added in the same pull request that introduces the dependency. Libraries pulled in only by other libraries are not listed here, but the same licence test applies to them: before adding a dependency, check what it brings with it. A component whose licence is not compatible with AGPL-3.0-or-later, or that forbids commercial use, is not added.
 
-Library versions are not repeated here, because they would go stale: `backend/Directory.Packages.props` and `frontend/bun.lock` hold them. Engines, models, assets and tools are pinned by hand, so their versions are recorded below.
+Library versions are not repeated here, because they would go stale: `backend/Directory.Packages.props` and `frontend/bun.lock` hold them. Engines, models and assets are pinned by hand, so their versions are recorded below. The toolchains and CI tools are pinned in the files named below, which hold their versions.
 
 ## Engines and models
 
@@ -57,22 +57,22 @@ Run as separate programs in containers. Not linked into Chess Ascent's own code.
 
 ## Toolchains and continuous integration
 
-The tools that build, run and check Chess Ascent: the runtimes it needs (README.md, "Before you start"), and what the workflow in `.github/workflows/ci.yml` runs or downloads. None of them is committed or distributed with Chess Ascent. The workflow pins each action to a commit, with its release in a comment beside it.
+The tools that build, run and check Chess Ascent: the runtimes it needs (README.md, "Before you start"), and what the workflow in `.github/workflows/ci.yml` runs or downloads. None of them is committed or distributed with Chess Ascent. The workflow pins each action to a commit, with its release in a comment beside it, and Gitleaks by version and SHA-256.
 
-| Component | Version | Source | Licence | How it is used |
+| Component | Version pinned in | Source | Licence | How it is used |
 |---|---|---|---|---|
-| .NET SDK, with the .NET and ASP.NET Core runtimes | 11.0.100 or a later 11.0 feature band (`backend/global.json`); CI installs the newest | https://github.com/dotnet/dotnet, downloads at https://dotnet.microsoft.com | MIT for the source, and for Microsoft's macOS and Linux distributions, the ones this project's scripts support; Microsoft's Windows distribution is under its .NET Library License (https://github.com/dotnet/core/blob/main/license-information.md) | Builds and tests the back end, and runs the API. The API is built against the ASP.NET Core shared framework that the SDK installs, and runs on it |
-| Node.js | 24.11.1 (`frontend/.node-version`) | https://github.com/nodejs/node | MIT, with the licences of its bundled parts listed in its `LICENSE` | Runs Next.js, Vitest and Playwright |
-| Bun | 1.3.3 (`packageManager` in `frontend/package.json`) | https://github.com/oven-sh/bun | MIT for Bun itself; it statically links JavaScriptCore and WebKit (LGPL-2) and other libraries, which its `LICENSE.md` lists with their licences | Installs the front end's packages and runs its scripts |
-| `actions/checkout` | v7.0.1 | https://github.com/actions/checkout | MIT | CI: checks the repository out in every job |
-| `actions/setup-dotnet` | v6.1.0 | https://github.com/actions/setup-dotnet | MIT | CI: installs the .NET SDK that `backend/global.json` names |
-| `actions/setup-node` | v7.1.0 | https://github.com/actions/setup-node | MIT | CI: installs the Node.js that `frontend/.node-version` names |
-| `oven-sh/setup-bun` | v2.2.0 | https://github.com/oven-sh/setup-bun | MIT | CI: installs the Bun that `frontend/package.json` names |
-| `actions/cache` | v6.1.0 | https://github.com/actions/cache | MIT | CI: keeps Bun's package cache between runs |
-| `actions/upload-artifact` | v7.0.2 | https://github.com/actions/upload-artifact | MIT | CI: keeps the end-to-end test's trace and screenshot when it fails |
-| Gitleaks | 8.30.1, checked against its SHA-256 in the workflow | https://github.com/gitleaks/gitleaks | MIT | CI: scans every commit for secrets |
+| .NET SDK, with the .NET and ASP.NET Core runtimes | `backend/global.json` (a feature band and later ones; CI installs the newest) | https://github.com/dotnet/dotnet, downloads at https://dotnet.microsoft.com | MIT for the source, and for Microsoft's macOS and Linux distributions, the ones this project's scripts support; Microsoft's Windows distribution is under its .NET Library License (https://github.com/dotnet/core/blob/main/license-information.md) | Builds and tests the back end; the API is built against, and runs on, the ASP.NET Core shared framework it installs |
+| Node.js | `frontend/.node-version` | https://github.com/nodejs/node | MIT, with the licences of its bundled parts listed in its `LICENSE` | Runs Next.js, Vitest and Playwright |
+| Bun | `packageManager` in `frontend/package.json` | https://github.com/oven-sh/bun | MIT for Bun itself; it statically links JavaScriptCore and WebKit (LGPL-2) and other libraries, which its `LICENSE.md` lists with their licences | Installs the front end's packages and runs its scripts |
+| `actions/checkout` | `ci.yml` | https://github.com/actions/checkout | MIT | CI: checks the repository out in every job |
+| `actions/setup-dotnet` | `ci.yml` | https://github.com/actions/setup-dotnet | MIT | CI: installs the .NET SDK that `backend/global.json` names |
+| `actions/setup-node` | `ci.yml` | https://github.com/actions/setup-node | MIT | CI: installs the Node.js that `frontend/.node-version` names |
+| `oven-sh/setup-bun` | `ci.yml` | https://github.com/oven-sh/setup-bun | MIT | CI: installs the Bun that `frontend/package.json` names |
+| `actions/cache` | `ci.yml` | https://github.com/actions/cache | MIT | CI: keeps Bun's package cache between runs |
+| `actions/upload-artifact` | `ci.yml` | https://github.com/actions/upload-artifact | MIT | CI: keeps the end-to-end test's trace and screenshot when it fails |
+| Gitleaks | `GITLEAKS_VERSION` in `ci.yml`, checked against its SHA-256 there | https://github.com/gitleaks/gitleaks | MIT | CI: scans every commit for secrets |
 
-In CI, `bun run playwright install --with-deps --only-shell chromium` also installs, from Ubuntu's package archive, the system libraries that Chromium needs on the runner (Playwright's install script names them); they are Ubuntu packages, under their own free-software licences, and exist only on the runner.
+In CI, `bun run playwright install --with-deps --only-shell chromium` also installs, from Ubuntu's package archive, the system libraries that Chromium needs on the runner (Playwright's install script names them); they are Ubuntu packages, under their own free-software licences.
 
 ## Back-end libraries
 

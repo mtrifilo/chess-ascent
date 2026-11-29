@@ -31,7 +31,7 @@ Each block of commands below starts at the repository root.
 | Python, for Maia-3 | 3.12, 3.13 or 3.14; on macOS an Apple Silicon build | `scripts/setup-maia.sh` |
 | make and a C++ compiler, for Fairy-Stockfish | On macOS the Command Line Tools (`xcode-select --install`); on Linux `g++` | `scripts/setup-fairy-stockfish.sh` |
 
-The computer opponent runs on Linux, or on macOS 14 or later on Apple Silicon: those are the only Macs that PyTorch 2.15, which Maia-3 needs, supports. Bun installs the front end's packages and runs its scripts; Next.js itself runs on Node.js.
+The computer opponent runs on Linux, or on macOS 14 or later on Apple Silicon: those are the only Macs that PyTorch 2.15, which Maia-3 needs, supports. Next.js runs on Node.js; Bun only installs the packages and runs the scripts.
 
 ## Get the code
 
@@ -85,7 +85,7 @@ On an Apple Silicon Mac it took about 8 seconds and left 6 MB (the program is un
 
 ### How the API runs them
 
-The API runs each engine as a child process: the kinds named `maia` and `fairy_stockfish` in its engine pool (`backend/src/ChessAscent.Api/appsettings.json`). It looks for them in `engines/` at the repository root, unless `CHESS_ASCENT_ENGINES_DIR` says otherwise. (It finds the root as three levels above its content root, which is the API's project directory when it is started with `dotnet run`. That default applies only when the API runs from its project directory in a checkout. Run any other way, for example as a published application, it stops at start-up with a message until `CHESS_ASCENT_ENGINES_DIR` is set, or the kinds' paths are configured directly.)
+The API runs each engine as a child process: the kinds named `maia` and `fairy_stockfish` in its engine pool (`backend/src/ChessAscent.Api/appsettings.json`). It looks for them in `engines/` at the repository root, unless `CHESS_ASCENT_ENGINES_DIR` says otherwise. That default holds only when the API runs from its project directory in a checkout, as `dotnet run` starts it. Run any other way, for example as a published application, it stops at start-up with a message until `CHESS_ASCENT_ENGINES_DIR` is set, or the kinds' paths are configured directly.
 
 Maia reads its weights from the local cache only, with the Hugging Face library set offline, and makes no network calls once installed. For each hint, Fairy-Stockfish gets one search thread, full strength (`Skill Level` 20, `UCI_LimitStrength` off) and three candidate lines (`MultiPV` 3), has its hash table cleared, and searches to depth 12, never for a time, so the same game always gets the same hint. The engine is sent only games the API's own chess rules have checked, never a finished one, and a reply that is not a legal move is discarded, logged and the process replaced: given an illegal move it stops reading without a word and can answer for the wrong side, and some malformed positions crash it.
 
@@ -131,9 +131,9 @@ bun run dev
 
 Every screen above is a call to the API, which a script can make too. Accounts are under `/auth`. `POST /auth/register` and `POST /auth/sign-in` take a JSON body with `email` and `password` and set the session cookie, `POST /auth/sign-out` clears it, and `GET /auth/me` returns the signed-in account's email, or 401 when nobody is signed in. A request that changes something (any method but GET, HEAD, OPTIONS, TRACE and QUERY) is refused with 403 when the browser reports that a page on another origin started it, a sibling subdomain included; curl sends no such report, so it can call the API directly.
 
-Games are under `/games`, for the signed-in player only. `POST /games` with `{"playerSide":"white","opponent":{"kind":"computer","strength":800}}` starts a game against the computer from the standard position; the strength is 600, 800, 1000, 1200 or 1400, and 800 when left out. With `"playerSide":"black"` the computer has White, and the answer already holds its first move. `{"kind":"none"}`, with no strength, starts a game in which the player moves both sides. `GET /games/{id}` reads a game; `POST /games/{id}/moves` with `{"uci":"e2e4","halfMoveNumber":1}` plays a move (`e7e8q` for a promotion), where `halfMoveNumber` is the number the move is meant to have, one more than the moves the game has so far. Against the computer, the same request plays its reply. Each answers with the whole game: the position, the moves so far, the status, and the legal moves for the side to move. `GET /games?status=ongoing` (or `finished`) lists the player's games instead, most recent activity first, a page at a time, each with its opponent, side, status, result and number of moves: pass a page's `nextCursor` back as `cursor` for the next page, and `pageSize` (1 to 100, default 20) for its length. `POST /games/{id}/resign`, with no body, resigns the game for the player, whoever's turn it is.
+Games are under `/games`, for the signed-in player only. `POST /games` with `{"playerSide":"white","opponent":{"kind":"computer","strength":800}}` starts a game against the computer from the standard position; the strength is 600, 800, 1000, 1200 or 1400, and 800 when left out. With `"playerSide":"black"` the computer has White, and the answer already holds its first move. `{"kind":"none"}`, with no strength, starts a game in which the player moves both sides. `GET /games/{id}` reads a game; `POST /games/{id}/moves` with `{"uci":"e2e4","halfMoveNumber":1}` plays a move (`e7e8q` for a promotion), where `halfMoveNumber` is the number the move is meant to have, one more than the moves the game has so far. Against the computer, the same request plays its reply. Each answers with the whole game: the position, the moves so far, the status, and the legal moves for the side to move. `GET /games?status=ongoing` (or `finished`) lists the player's games instead, most recent activity first, a page at a time, each with its opponent, side, status, result and number of moves: pass a page's `nextCursor` back as `cursor` for the next page, and `pageSize` (1 to 100, default 20) for its length. `POST /games/{id}/resign`, with no body, resigns the game for the player, whoever's turn it is. In a game against the computer, `POST /games/{id}/hints` with `{"halfMoveNumber":1}` (the same number the next move would carry) answers with the hint engine's best move for the player, as `{"from":"g1","to":"f3"}`, without playing it. The game's `hintCount`, in the game and in each row of the list, is the number of positions in which the player was given a hint: asking again in the same position gets the same hint and does not count again.
 
-An illegal move is refused with 422, text that is not a move with 400, and a move in a finished game, or whose half-move number is not the game's next one, with 409; another player's game is 404, as is one that does not exist. When the computer gives no move, nothing is saved and the answer is 503: send the same request again. In a game against the computer, `POST /games/{id}/hints` with `{"halfMoveNumber":1}` (the same number the next move would carry) answers with the hint engine's best move for the player, as `{"from":"g1","to":"f3"}`, without playing it. The game's `hintCount`, in the game and in each row of the list, is the number of positions in which the player was given a hint: asking again in the same position gets the same hint and does not count again. A hint in a game with no opponent is refused with 422, and in a finished game, or with a half-move number that is not the game's next one, with 409; when the hint engine gives no move, nothing is recorded and the answer is 503.
+An illegal move is refused with 422, text that is not a move with 400, and a move in a finished game, or whose half-move number is not the game's next one, with 409; another player's game is 404, as is one that does not exist. When the computer gives no move, nothing is saved and the answer is 503: send the same request again. A hint in a game with no opponent is refused with 422, and in a finished game, or with a half-move number that is not the game's next one, with 409; when the hint engine gives no move, nothing is recorded and the answer is 503. Each endpoint's file in `backend/src/ChessAscent.Api/Web/Games/` (`GameEndpoints.<Operation>.cs`) lists every status it can answer with.
 
 With the API still running, from another terminal:
 
@@ -147,7 +147,7 @@ curl -b "$jar" -H 'Content-Type: application/json' \
 curl -b "$jar" -H 'Content-Type: application/json' -d '{"uci":"e2e4","halfMoveNumber":1}' http://localhost:5100/games/<id>/moves
 ```
 
-Each endpoint's file in `backend/src/ChessAscent.Api/Web/Games/` (`GameEndpoints.<Operation>.cs`) lists every status it can answer with. In Development, `http://localhost:5100/scalar` is an API explorer (Scalar) for the API's endpoints, and `http://localhost:5100/openapi/v1.json` is the OpenAPI document it reads. Scalar's page and script are served by the API itself, and its telemetry, AI chat, MCP integration and developer toolbar (whose buttons would upload the document to Scalar) are turned off.
+In Development, `http://localhost:5100/scalar` is an API explorer (Scalar) for the API's endpoints, and `http://localhost:5100/openapi/v1.json` is the OpenAPI document it reads. Scalar's page and script are served by the API itself, and its telemetry, AI chat, MCP integration and developer toolbar (whose buttons would upload the document to Scalar) are turned off.
 
 The session cookie is encrypted with ASP.NET Core Data Protection keys, which by default live in `~/.aspnet/DataProtection-Keys` on the machine running the API. Deleting them signs everyone out. A deployment must keep them durable, private and shared between instances.
 
@@ -155,7 +155,7 @@ When you have finished, stop the web app and the API with Ctrl+C in their termin
 
 ## Run the tests
 
-None of the tests use the database or the engines you installed above, except the two engine contract tests, which use the engines. The back-end tests that need a database start their own PostgreSQL container, so Docker must be running.
+The tests do not use the database you started above. The back-end tests that need one start their own PostgreSQL container, so Docker must be running; while they run, Docker publishes their containers' ports on every network interface, as Testcontainers does by default, and each test database gets a random password.
 
 ### Back end
 
@@ -240,15 +240,25 @@ dotnet ef migrations has-pending-model-changes --project src/ChessAscent.Api
 
 ## Stop and clean up
 
+`docker compose down` stops the database and keeps its data; `docker compose down --volumes` deletes the data too:
+
 ```sh
 docker compose down
+docker compose down --volumes
 ```
 
-stops the database and keeps its data; `docker compose down --volumes` deletes the data too. Delete `engines/` to remove both engines.
+Delete `engines/` to remove both engines.
 
 ## What is sent to outside services
 
-Installing downloads from the usual places, and nothing else: `bun install` from the npm registry, `dotnet run`, `dotnet build` and `dotnet tool restore` from NuGet (with NuGet's vulnerability data, which every restore checks the packages against), `docker compose up` and the API tests the `postgres` and `testcontainers/ryuk` images from Docker Hub, `scripts/setup-maia.sh` Maia-3 from GitHub, its Python packages from PyPI (on Linux, PyTorch from PyTorch's own index) and the weights from Hugging Face (with Hugging Face's telemetry turned off), `scripts/setup-fairy-stockfish.sh` the source from GitHub, and `bun run playwright install` Chromium from Playwright's servers.
+Setting up downloads from these places, and from nothing else:
+
+- `bun install`: the npm registry.
+- `dotnet run`, `dotnet build` and `dotnet tool restore`: NuGet, with NuGet's vulnerability data, which every restore checks the packages against.
+- `docker compose up` and the API tests: the `postgres` and `testcontainers/ryuk` images from Docker Hub.
+- `scripts/setup-maia.sh`: Maia-3 from GitHub, its Python packages from PyPI (on Linux, PyTorch from PyTorch's own index), and the weights from Hugging Face, with Hugging Face's telemetry turned off.
+- `scripts/setup-fairy-stockfish.sh`: the source from GitHub.
+- `bun run playwright install`: Chromium from Playwright's servers.
 
 Running, the project sends nothing about itself by default:
 
@@ -258,7 +268,6 @@ Running, the project sends nothing about itself by default:
 - The front end's scripts turn off Next.js telemetry (`NEXT_TELEMETRY_DISABLED=1`). Running `next` directly, without the scripts, leaves it on. `frontend/bunfig.toml` turns off Bun's crash reports. `frontend/next.config.ts` turns off Next.js's security-advisory check (`experimental.agentUpgrade`), which would otherwise send the installed Next.js version to the npm registry, and keeps agent feedback off.
 - One request cannot be turned off in Next.js 16.4: when a browser first connects to `bun run dev`, the development server fetches the public list of Next.js release tags from the npm registry, to show whether the installed version is out of date. It sends no project data.
 - `bun run build` and `bun run dev` download the app's three fonts (Hanken Grotesk, Schibsted Grotesk and Golos Text) from Google Fonts. The app serves the font files itself, so browsers that open it never contact Google.
-- While the API tests run, Docker publishes their containers' ports on every network interface, as Testcontainers does by default; each test database gets a random password.
 
 ## Repository layout
 

@@ -136,22 +136,6 @@ internal sealed class EngineInstallation(string kind, string engine, string setU
         }
 
         var parent = ConfigurationPath.GetParentPath(key)!;
-
-        // LEARN: nameof(EngineKindOptions.SetEnvironment) is the string
-        // "SetEnvironment": the name of the member, without what qualifies
-        // it. The compiler works it out, so it is a compile-time constant (it
-        // can initialise a `const`) and costs nothing at run time. Java has no
-        // counterpart; there the choice is a string literal, which nothing
-        // checks, or reflection at run time. Over a literal it has two
-        // advantages: a misspelt name does not compile, and the IDE's rename
-        // of the member changes it too. It is also the usual way to name a
-        // parameter in an exception, as EnginePool does with
-        // new ArgumentException(message, nameof(kind)).
-        // ArgumentNullException.ThrowIfNull(configuration), in AddTo above,
-        // needs none: its second parameter is marked
-        // [CallerArgumentExpression], so the compiler passes the text of the
-        // argument, "configuration", by itself. A name is passed only when
-        // that text is not the one to report.
         return !ConfigurationPath.GetSectionKey(parent).Equals(nameof(EngineKindOptions.SetEnvironment), StringComparison.OrdinalIgnoreCase)
             || configuration.GetSection(parent).GetChildren().Any(child => child.Key == ConfigurationPath.GetSectionKey(key));
     }
