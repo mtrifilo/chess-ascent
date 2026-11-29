@@ -160,4 +160,34 @@ public interface ISavedGames
     /// between <see cref="LoadAsync"/> and this call.
     /// </remarks>
     Task<HintCountResult> CountHintAsync(string ownerId, Guid gameId, int halfMoveNumber, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ends a game that is still being played as a loss for the player's
+    /// side, by resignation. Nothing else about the game changes: its moves
+    /// and its hint count stay as they are.
+    /// </summary>
+    /// <param name="ownerId">The id of the account the game belongs to.</param>
+    /// <param name="gameId">The game.</param>
+    /// <param name="cancellationToken">
+    /// Cancels the resignation, which then changes nothing. A resignation
+    /// that has happened is always reported as one.
+    /// </param>
+    /// <returns>
+    /// <see cref="GameResigned"/> with the game as the resignation left it;
+    /// <see cref="GameNotFound"/> when no game with <paramref name="gameId"/>
+    /// belongs to <paramref name="ownerId"/>; or <see cref="GameFinished"/>
+    /// when the game is already over. In the last two cases nothing is
+    /// changed.
+    /// </returns>
+    /// <remarks>
+    /// A resignation and an append to the same game run one after the other,
+    /// and whichever comes second finds what the first saved: an append after
+    /// a resignation finds the game over and saves nothing; a resignation
+    /// after an append ends the game with that append's moves in it, unless
+    /// they ended it first. The game is finished once, by one of them, and
+    /// never reopened. The game returned is read in the same step as the
+    /// resignation, so no move saved after it appears in it. Nothing is held
+    /// between <see cref="LoadAsync"/> and this call.
+    /// </remarks>
+    Task<ResignResult> ResignAsync(string ownerId, Guid gameId, CancellationToken cancellationToken);
 }

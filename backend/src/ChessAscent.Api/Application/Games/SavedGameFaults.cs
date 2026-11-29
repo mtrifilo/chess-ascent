@@ -146,7 +146,7 @@ internal sealed class HintFaultException(Guid gameId, string reason)
 /// Something on the server is wrong with the game: what is saved, or what the
 /// computer answered about it. It is not something the player did, and
 /// asking again does not help. The details have been logged, and nothing was
-/// saved.
+/// saved, apart from the one case <see cref="ResignGame.RunAsync"/> names.
 /// </summary>
 internal readonly record struct GameFault;
 

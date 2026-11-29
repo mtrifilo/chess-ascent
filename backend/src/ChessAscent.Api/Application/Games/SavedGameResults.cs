@@ -1,5 +1,4 @@
 using ChessAscent.Api.Domain.Games;
-using ChessAscent.Api.Infrastructure.Games;
 
 namespace ChessAscent.Api.Application.Games;
 
@@ -35,7 +34,7 @@ public union HintCountResult(HintCounted, GameNotFound, GameFinished, HalfMoveCo
 /// </summary>
 public readonly record struct HintCounted;
 
-/// <summary>The outcome of <see cref="GameStore.ResignAsync"/>.</summary>
+/// <summary>The outcome of <see cref="ISavedGames.ResignAsync"/>.</summary>
 public union ResignResult(GameResigned, GameNotFound, GameFinished)
 {
     // As for AppendResult: the case is what a log line or a test failure needs.

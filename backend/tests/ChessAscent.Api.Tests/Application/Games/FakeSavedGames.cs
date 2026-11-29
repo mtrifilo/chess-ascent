@@ -12,9 +12,9 @@ namespace ChessAscent.Api.Tests.Application.Games;
 /// <remarks>
 /// Every call succeeds unless the test says otherwise: a create saves the
 /// game, a load finds <see cref="Stored"/> (nothing when it is unset), a
-/// list returns <see cref="Page"/>, an append saves the moves, and a hint is
-/// counted. So a test that a path saves nothing checks <see cref="Events"/>,
-/// not the result.
+/// list returns <see cref="Page"/>, an append saves the moves, a hint is
+/// counted, and a resignation resigns <see cref="Stored"/>. So a test that a
+/// path saves nothing checks <see cref="Events"/>, not the result.
 /// </remarks>
 /// <param name="events">
 /// Where each call is written down by name, in order. A test that passes the
@@ -27,6 +27,10 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
     public const string List = "list";
     public const string Append = "append";
     public const string CountHint = "count hint";
+    public const string Resign = "resign";
+
+    /// <summary>The update time every resignation this answers by default saves.</summary>
+    public static readonly DateTimeOffset ResignedAt = new(2026, 11, 28, 14, 0, 0, TimeSpan.Zero);
 
     /// <summary>The update time every append this answers by default saves.</summary>
     public static readonly DateTimeOffset AppendedAt = new(2026, 11, 28, 13, 0, 0, TimeSpan.Zero);
@@ -72,6 +76,16 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
 
     /// <summary>Gives the answer to each count of a hint. Unless the test sets it, the hint is counted.</summary>
     public Func<CountHintCall, HintCountResult> CountHintAnswer { get; set; } = _ => new HintCounted();
+
+    /// <summary>The arguments of every call to <see cref="ResignAsync"/>, oldest first.</summary>
+    public List<(string OwnerId, Guid GameId)> Resigned { get; } = [];
+
+    /// <summary>
+    /// Gives the answer to each resignation. Unless the test sets it,
+    /// <see cref="Stored"/> is resigned: finished as a win for the other side,
+    /// by resignation, at <see cref="ResignedAt"/>.
+    /// </summary>
+    public Func<(string OwnerId, Guid GameId), ResignResult>? ResignAnswer { get; set; }
 
     /// <summary>The arguments of every call to <see cref="ListAsync"/>, oldest first.</summary>
     public List<(string OwnerId, GameProgress Status, GameListCursor? After, int PageSize)> Listed { get; } = [];
@@ -138,6 +152,25 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
         var call = new CountHintCall(ownerId, gameId, halfMoveNumber);
         HintsCounted.Add(call);
         return Task.FromResult(CountHintAnswer(call));
+    }
+
+    public Task<ResignResult> ResignAsync(string ownerId, Guid gameId, CancellationToken cancellationToken)
+    {
+        Events.Add(Resign);
+        Resigned.Add((ownerId, gameId));
+        return Task.FromResult(ResignAnswer?.Invoke((ownerId, gameId)) ?? StoredAsResigned());
+    }
+
+    private ResignResult StoredAsResigned()
+    {
+        var stored = Stored ?? throw new InvalidOperationException("There is no stored game to resign.");
+        return new GameResigned(stored with
+        {
+            Status = GameProgress.Finished,
+            Result = stored.PlayerSide == Side.White ? GameResult.BlackWins : GameResult.WhiteWins,
+            EndReason = GameEndReason.Resignation,
+            UpdatedAt = ResignedAt,
+        });
     }
 }
 

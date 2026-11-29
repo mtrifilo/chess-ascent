@@ -16,8 +16,7 @@ namespace ChessAscent.Api.Infrastructure.Games;
 /// It is the <see cref="ISavedGames"/> the game use cases depend on, whose
 /// documentation states what each of its operations promises: ownership is
 /// part of every call, and the store records what it is given without
-/// checking moves against the rules. The resignation endpoint uses it
-/// directly, with <see cref="ResignAsync"/>, under the same rules.
+/// checking moves against the rules.
 /// </para>
 /// <para>
 /// Scoped, like the <see cref="AppDbContext"/> it uses, and like it not safe
@@ -482,35 +481,16 @@ public sealed class GameStore(AppDbContext database, TimeProvider clock) : ISave
         return new HintCounted();
     }
 
-    /// <summary>
-    /// Ends a game that is still being played as a loss for the player's
-    /// side, by resignation. Nothing else about the game changes: its moves
-    /// and its hint count stay as they are.
-    /// </summary>
-    /// <param name="ownerId">The id of the account the game belongs to.</param>
-    /// <param name="gameId">The game.</param>
-    /// <param name="cancellationToken">
-    /// Cancels the resignation, which then changes nothing. Once the commit
-    /// has been sent it is no longer cancelled, so a resignation that has
-    /// happened is always reported as one.
-    /// </param>
-    /// <returns>
-    /// <see cref="GameResigned"/> with the game as the resignation left it,
-    /// read under the same row lock; <see cref="GameNotFound"/> when no game
-    /// with <paramref name="gameId"/> belongs to <paramref name="ownerId"/>;
-    /// or <see cref="GameFinished"/> when the game is already over. In the
-    /// last two cases nothing is changed.
-    /// </returns>
+    /// <inheritdoc/>
     /// <remarks>
     /// Its update takes the game's row lock, as those of
     /// <see cref="AppendMovesAsync"/> and <see cref="CountHintAsync"/> do,
-    /// and changes the game only while it is ongoing. So a resignation and an
-    /// append to the same game run one after the other, and whichever reaches
-    /// the row second finds what the first saved: an append after a
-    /// resignation finds the game over and saves nothing; a resignation after
-    /// an append ends the game with that append's moves in it, unless they
-    /// ended it first. The game is finished once, by one of them, and never
-    /// reopened.
+    /// and changes the game only while it is ongoing, so whichever of a
+    /// resignation and an append reaches the row second waits for the first
+    /// to commit and then finds what it saved. The game returned is read
+    /// under the same row lock. Once the commit has been sent it is no longer
+    /// cancelled, so a resignation that has happened is always reported as
+    /// one.
     /// </remarks>
     public async Task<ResignResult> ResignAsync(string ownerId, Guid gameId, CancellationToken cancellationToken)
     {

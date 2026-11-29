@@ -3,7 +3,6 @@ using System.Security.Claims;
 using ChessAscent.Api.Application.Games;
 using ChessAscent.Api.Domain.Games;
 using ChessAscent.Api.Domain.Opponents;
-using ChessAscent.Api.Infrastructure.Games;
 using ChessAscent.Api.Web.Json;
 using ChessAscent.Chess;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -76,7 +75,7 @@ namespace ChessAscent.Api.Web.Games;
 /// is saved. It works whoever's turn it is, so it takes no half-move number,
 /// and resigning again is safe: the second request gets the 409. How a
 /// resignation and a move sent at the same moment are ordered is in
-/// <see cref="GameStore.ResignAsync"/>.
+/// <see cref="ISavedGames.ResignAsync"/>.
 /// </para>
 /// <para>
 /// Listing games answers 200 with a page of them, which is empty when there
@@ -360,38 +359,15 @@ public static partial class GameEndpoints
         Guid id,
         ClaimsPrincipal principal,
         UserManager<IdentityUser> users,
-        GameStore store,
-        IChessRules rules,
-        CancellationToken cancellationToken)
-    {
-        var playerId = PlayerId(principal, users);
-        var game = await store.LoadAsync(playerId, id, cancellationToken);
-        if (game is null)
+        ResignGame resignGame,
+        CancellationToken cancellationToken) =>
+        (await resignGame.RunAsync(PlayerId(principal, users), id, cancellationToken)) switch
         {
-            return NotFoundProblem();
-        }
-
-        if (game.Status == GameProgress.Finished)
-        {
-            return FinishedProblem();
-        }
-
-        // A game whose saved form is broken is refused with 500 before it is
-        // changed, as a move in it is, so the answer never reports a fault
-        // for a request that saved something.
-        game.RebuildBoard(rules);
-
-        // The answer is the game the store read back under its row lock,
-        // not the one loaded above, since another request may have saved a
-        // move between the two.
-        return await store.ResignAsync(playerId, id, cancellationToken) switch
-        {
-            GameResigned resigned => TypedResults.Ok(
-                GameMapping.ToResponse(resigned.Game, resigned.Game.RebuildBoard(rules))),
+            ResignationSaved resigned => TypedResults.Ok(GameMapping.ToResponse(resigned.Game, resigned.Board)),
             GameNotFound => NotFoundProblem(),
             GameFinished => FinishedProblem(),
+            GameFault => ServerFaultProblem(),
         };
-    }
 
     /// <summary>
     /// Plays one move in one of the signed-in player's games, then the
