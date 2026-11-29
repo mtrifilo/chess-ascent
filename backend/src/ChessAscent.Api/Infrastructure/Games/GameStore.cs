@@ -272,7 +272,9 @@ public sealed class GameStore(AppDbContext database, TimeProvider clock) : ISave
     /// because they are one transaction that holds the game's row lock from
     /// its first statement to its commit: of two appends made from the same
     /// loaded game, at most one is saved, and when one is, the other gets
-    /// <see cref="HalfMoveConflict"/>. Once the commit has been sent it is no
+    /// <see cref="HalfMoveConflict"/>, or <see cref="GameFinished"/> when the
+    /// saved moves, or a resignation after them, ended the game. Once the
+    /// commit has been sent it is no
     /// longer cancelled, so a save that has happened is always reported as
     /// one.
     /// </remarks>
