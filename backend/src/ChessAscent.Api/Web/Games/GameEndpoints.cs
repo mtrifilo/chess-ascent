@@ -492,8 +492,9 @@ public static partial class GameEndpoints
         TypedResults.Problem(MoveConflictDetail, statusCode: StatusCodes.Status409Conflict);
 
     // The details are in the log, written where the fault was found, and
-    // the answer says nothing of them.
-    private static ProblemHttpResult ServerFaultProblem() =>
+    // the answer says nothing of them. SavedGameFaultFilter answers with it
+    // too.
+    internal static ProblemHttpResult ServerFaultProblem() =>
         TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
 
     // 503 rather than another 4xx or 5xx: the request was right and the

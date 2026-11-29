@@ -21,14 +21,8 @@ internal sealed class ReadGame(ISavedGames savedGames, IChessRules rules, ILogge
         return game.TryRebuildBoard(rules) switch
         {
             RebuiltBoard rebuilt => new GameFound(game, rebuilt.Board),
-            UnrebuildableGame unrebuildable => Unrebuildable(game.Id, unrebuildable.Reason),
+            UnrebuildableGame unrebuildable => GameFaultLog.Unrebuildable(logger, game.Id, unrebuildable.Reason),
         };
-    }
-
-    private GameFault Unrebuildable(Guid gameId, string reason)
-    {
-        GameFaultLog.LogUnrebuildable(logger, gameId, reason);
-        return new GameFault();
     }
 }
 

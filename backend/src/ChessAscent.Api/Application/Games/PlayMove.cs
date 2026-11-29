@@ -52,7 +52,7 @@ internal sealed class PlayMove(ISavedGames savedGames, IChessRules rules, IOppon
         return game.TryRebuildBoard(rules) switch
         {
             RebuiltBoard rebuilt => await PlayOnAsync(playerId, game, rebuilt.Board, uci, cancellationToken),
-            UnrebuildableGame unrebuildable => Unrebuildable(game.Id, unrebuildable.Reason),
+            UnrebuildableGame unrebuildable => GameFaultLog.Unrebuildable(logger, game.Id, unrebuildable.Reason),
         };
     }
 
@@ -62,7 +62,7 @@ internal sealed class PlayMove(ISavedGames savedGames, IChessRules rules, IOppon
         if (game.Opponent.Kind is OpponentKind.Computer
             && ComputerMoves.UnplayableReason(game, board, rules) is { } reason)
         {
-            return Unplayable(game.Id, reason);
+            return GameFaultLog.Unplayable(logger, game.Id, reason);
         }
 
         return board.TryPlay(uci) switch
@@ -110,7 +110,7 @@ internal sealed class PlayMove(ISavedGames savedGames, IChessRules rules, IOppon
             MovePlayed reply => await SaveAsync(playerId, game, board, [played.Move, reply.Move], cancellationToken),
             NotComputersTurn => await SaveAsync(playerId, game, board, [played.Move], cancellationToken),
             OpponentUnavailable unavailable => unavailable,
-            OpponentFault fault => Unplayable(game.Id, fault.Reason),
+            OpponentFault fault => GameFaultLog.Unplayable(logger, game.Id, fault.Reason),
         };
 
     // Saves the moves, which have been played on the board, with the status
@@ -145,18 +145,6 @@ internal sealed class PlayMove(ISavedGames savedGames, IChessRules rules, IOppon
             HintCount = saved.HintCount,
             Moves = [.. game.Moves, .. moves],
         };
-
-    private GameFault Unrebuildable(Guid gameId, string reason)
-    {
-        GameFaultLog.LogUnrebuildable(logger, gameId, reason);
-        return new GameFault();
-    }
-
-    private GameFault Unplayable(Guid gameId, string reason)
-    {
-        GameFaultLog.LogUnplayable(logger, gameId, reason);
-        return new GameFault();
-    }
 }
 
 /// <summary>The outcome of <see cref="PlayMove.RunAsync"/>.</summary>

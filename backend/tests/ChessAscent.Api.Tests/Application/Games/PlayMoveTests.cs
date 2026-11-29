@@ -1,6 +1,7 @@
 using ChessAscent.Api.Application.Games;
 using ChessAscent.Api.Application.Opponents;
 using ChessAscent.Api.Domain.Games;
+using ChessAscent.Api.Tests.Infrastructure.Engine;
 using ChessAscent.Api.Tests.Infrastructure.Games;
 using ChessAscent.Api.Tests.Web.Games;
 using ChessAscent.Chess;
@@ -15,8 +16,6 @@ namespace ChessAscent.Api.Tests.Application.Games;
 // games have no call that holds anything).
 public sealed class PlayMoveTests
 {
-    private const string OpponentAsked = "opponent";
-
     private readonly List<string> _events = [];
     private readonly FakeSavedGames _savedGames;
     private readonly ListLogger<PlayMove> _logger = new();
@@ -53,12 +52,12 @@ public sealed class PlayMoveTests
     public async Task AgainstTheComputerItIsAskedAfterTheLoadAndBeforeTheSaveAndBothMovesAreSavedTogether()
     {
         var game = _savedGames.Stored = SavedGames.Ongoing(Opponent.Computer(1200), Side.White);
-        var computer = Answering(_ => new OpponentMove("e7e5"));
+        var computer = RecordingOpponent.Answering(_events, _ => new OpponentMove("e7e5"));
 
         var result = await UseCase(computer).RunAsync(FakeSavedGames.OwnerId, game.Id, "e2e4", 1, Cancellation);
 
         var saved = result.Value.Should().BeOfType<MoveSaved>().Subject;
-        _events.Should().Equal(FakeSavedGames.Load, OpponentAsked, FakeSavedGames.Append);
+        _events.Should().Equal(FakeSavedGames.Load, RecordingOpponent.Asked, FakeSavedGames.Append);
         computer.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(new OpponentCall(["e2e4"], 1200));
         var append = _savedGames.Appended.Should().ContainSingle().Subject;
         append.FirstHalfMoveNumber.Should().Be(1);
@@ -187,12 +186,12 @@ public sealed class PlayMoveTests
     public async Task WhenTheComputerGivesNoReplyNothingIsSaved()
     {
         var game = _savedGames.Stored = SavedGames.Ongoing(Opponent.Computer(800), Side.White);
-        var computer = Answering(_ => new OpponentFailed("the engine is not running"));
+        var computer = RecordingOpponent.Answering(_events, _ => new OpponentFailed("the engine is not running"));
 
         var result = await UseCase(computer).RunAsync(FakeSavedGames.OwnerId, game.Id, "e2e4", 1, Cancellation);
 
         result.Value.Should().BeOfType<OpponentUnavailable>();
-        _events.Should().Equal(FakeSavedGames.Load, OpponentAsked);
+        _events.Should().Equal(FakeSavedGames.Load, RecordingOpponent.Asked);
         _logger.Entries.Should().BeEmpty();
     }
 
@@ -201,12 +200,12 @@ public sealed class PlayMoveTests
     {
         // A move for White, after the player's move as White.
         var game = _savedGames.Stored = SavedGames.Ongoing(Opponent.Computer(800), Side.White);
-        var computer = Answering(_ => new OpponentMove("d2d4"));
+        var computer = RecordingOpponent.Answering(_events, _ => new OpponentMove("d2d4"));
 
         var result = await UseCase(computer).RunAsync(FakeSavedGames.OwnerId, game.Id, "e2e4", 1, Cancellation);
 
         result.Value.Should().BeOfType<GameFault>();
-        _events.Should().Equal(FakeSavedGames.Load, OpponentAsked);
+        _events.Should().Equal(FakeSavedGames.Load, RecordingOpponent.Asked);
         _logger.Entries.Should().Equal(
             (LogLevel.Error, $"Computer game {game.Id} cannot be played: it chose a move that is not legal in the position."));
     }
@@ -258,7 +257,7 @@ public sealed class PlayMoveTests
             "finished" => new GameFinished(),
             _ => new HalfMoveConflict(),
         };
-        var computer = Answering(_ => new OpponentMove("e7e5"));
+        var computer = RecordingOpponent.Answering(_events, _ => new OpponentMove("e7e5"));
 
         var result = await UseCase(computer).RunAsync(FakeSavedGames.OwnerId, game.Id, "e2e4", 1, Cancellation);
 
@@ -268,18 +267,8 @@ public sealed class PlayMoveTests
             "finished" => typeof(GameFinished),
             _ => typeof(HalfMoveConflict),
         });
-        _events.Should().Equal(FakeSavedGames.Load, OpponentAsked, FakeSavedGames.Append);
+        _events.Should().Equal(FakeSavedGames.Load, RecordingOpponent.Asked, FakeSavedGames.Append);
     }
 
     private PlayMove UseCase(FakeOpponent computer) => new(_savedGames, GameData.Rules, computer, _logger);
-
-    // An opponent that writes its calls into the same list as the saved games.
-    private FakeOpponent Answering(Func<OpponentCall, OpponentReply> reply) => new()
-    {
-        Answer = (call, _) =>
-        {
-            _events.Add(OpponentAsked);
-            return Task.FromResult(reply(call));
-        },
-    };
 }

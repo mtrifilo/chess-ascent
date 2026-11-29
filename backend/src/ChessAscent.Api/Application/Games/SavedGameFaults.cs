@@ -110,14 +110,12 @@ internal sealed class UnrebuildableGameException(Guid gameId, string reason)
 /// The games endpoints' filter turns it into a 500, as it does
 /// <see cref="UnrebuildableGameException"/>.
 /// </remarks>
-/// <param name="gameId">The game, or <c>null</c> for one that was being created and was not saved.</param>
+/// <param name="gameId">The game.</param>
 /// <param name="reason">What is wrong, without any text the game or the opponent holds.</param>
-internal sealed class ComputerGameFaultException(Guid? gameId, string reason)
-    : Exception(gameId is { } id
-        ? $"Computer game {id} cannot be played: {reason}."
-        : $"A computer game cannot be started: {reason}.")
+internal sealed class ComputerGameFaultException(Guid gameId, string reason)
+    : Exception($"Computer game {gameId} cannot be played: {reason}.")
 {
-    public Guid? GameId { get; } = gameId;
+    public Guid GameId { get; } = gameId;
 
     public string Reason { get; } = reason;
 }
@@ -151,12 +149,34 @@ internal readonly record struct GameFault;
 
 /// <summary>
 /// The log lines for a game the server is at fault over, written where the
-/// fault is found: by a use case that returns <see cref="GameFault"/>, or by
-/// the games endpoints' filter when a handler throws one of the exceptions
-/// above. None holds text that the game or an engine wrote.
+/// fault is found: by a use case, through the methods that log and return
+/// <see cref="GameFault"/>, or by the games endpoints' filter when a handler
+/// throws one of the exceptions above. None holds text that the game or an
+/// engine wrote.
 /// </summary>
 internal static partial class GameFaultLog
 {
+    /// <summary>Logs a saved game that cannot be rebuilt, and returns the fault to answer with.</summary>
+    public static GameFault Unrebuildable(ILogger logger, Guid gameId, string reason)
+    {
+        LogUnrebuildable(logger, gameId, reason);
+        return new GameFault();
+    }
+
+    /// <summary>Logs a computer game the computer cannot play on, and returns the fault to answer with.</summary>
+    public static GameFault Unplayable(ILogger logger, Guid gameId, string reason)
+    {
+        LogUnplayable(logger, gameId, reason);
+        return new GameFault();
+    }
+
+    /// <summary>Logs a computer game that cannot be started, and returns the fault to answer with.</summary>
+    public static GameFault Unstartable(ILogger logger, string reason)
+    {
+        LogUnstartable(logger, reason);
+        return new GameFault();
+    }
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Saved game {GameId} cannot be rebuilt: {Reason}.")]
     public static partial void LogUnrebuildable(ILogger logger, Guid gameId, string reason);
 

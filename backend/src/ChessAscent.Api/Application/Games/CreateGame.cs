@@ -42,29 +42,18 @@ internal sealed class CreateGame(
         // anything is saved, so a game is created with it or not at all.
         return (await computer.PlayComputerTurnAsync(opponent, playerSide, board, cancellationToken)) switch
         {
-            MovePlayed first => await SaveAsync(playerId, playerSide, opponent, startingFen, board, [first.Move], cancellationToken),
-            NotComputersTurn => await SaveAsync(playerId, playerSide, opponent, startingFen, board, [], cancellationToken),
+            MovePlayed first => await SaveAsync([first.Move]),
+            NotComputersTurn => await SaveAsync([]),
             OpponentUnavailable unavailable => unavailable,
-            OpponentFault fault => Unstartable(fault.Reason),
+            OpponentFault fault => GameFaultLog.Unstartable(logger, fault.Reason),
         };
-    }
 
-    private async Task<CreateGameResult> SaveAsync(
-        string playerId,
-        Side playerSide,
-        Opponent opponent,
-        string startingFen,
-        IChessGame board,
-        IReadOnlyList<PlayedMove> moves,
-        CancellationToken cancellationToken) =>
-        new GameCreated(
-            await savedGames.CreateAsync(playerId, playerSide, opponent, startingFen, moves, board.Status, cancellationToken),
-            board);
-
-    private GameFault Unstartable(string reason)
-    {
-        GameFaultLog.LogUnstartable(logger, reason);
-        return new GameFault();
+        // Saves the game with the moves played on the board, and the status
+        // the board is left in.
+        async Task<CreateGameResult> SaveAsync(IReadOnlyList<PlayedMove> moves) =>
+            new GameCreated(
+                await savedGames.CreateAsync(playerId, playerSide, opponent, startingFen, moves, board.Status, cancellationToken),
+                board);
     }
 }
 

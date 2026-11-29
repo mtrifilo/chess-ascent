@@ -29,26 +29,17 @@ internal sealed class SavedGameFaultFilter(ILogger<SavedGameFaultFilter> logger)
         catch (UnrebuildableGameException exception)
         {
             GameFaultLog.LogUnrebuildable(logger, exception.GameId, exception.Reason);
-            return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
+            return GameEndpoints.ServerFaultProblem();
         }
         catch (ComputerGameFaultException exception)
         {
-            if (exception.GameId is { } gameId)
-            {
-                GameFaultLog.LogUnplayable(logger, gameId, exception.Reason);
-            }
-            else
-            {
-                GameFaultLog.LogUnstartable(logger, exception.Reason);
-            }
-
-            return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
+            GameFaultLog.LogUnplayable(logger, exception.GameId, exception.Reason);
+            return GameEndpoints.ServerFaultProblem();
         }
         catch (HintFaultException exception)
         {
             GameFaultLog.LogNoHint(logger, exception.GameId, exception.Reason);
-            return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
+            return GameEndpoints.ServerFaultProblem();
         }
     }
-
 }

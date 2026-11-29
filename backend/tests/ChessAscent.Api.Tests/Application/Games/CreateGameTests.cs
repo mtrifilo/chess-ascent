@@ -1,6 +1,7 @@
 using ChessAscent.Api.Application.Games;
 using ChessAscent.Api.Application.Opponents;
 using ChessAscent.Api.Domain.Games;
+using ChessAscent.Api.Tests.Infrastructure.Engine;
 using ChessAscent.Api.Tests.Infrastructure.Games;
 using ChessAscent.Api.Tests.Web.Games;
 using ChessAscent.Chess;
@@ -13,8 +14,6 @@ namespace ChessAscent.Api.Tests.Application.Games;
 public sealed class CreateGameTests
 {
     private const string PlayerId = "player-1";
-    private const string OpponentAsked = "opponent";
-
     private readonly List<string> _events = [];
     private readonly FakeSavedGames _savedGames;
     private readonly ListLogger<CreateGame> _logger = new();
@@ -47,12 +46,12 @@ public sealed class CreateGameTests
     [Fact]
     public async Task AsBlackAgainstTheComputerItsFirstMoveIsAskedForBeforeTheGameIsSavedWithIt()
     {
-        var computer = Answering(_ => new OpponentMove("e2e4"));
+        var computer = RecordingOpponent.Answering(_events, _ => new OpponentMove("e2e4"));
 
         var result = await UseCase(computer).RunAsync(PlayerId, Side.Black, Opponent.Computer(1000), Cancellation);
 
         var created = result.Value.Should().BeOfType<GameCreated>().Subject;
-        _events.Should().Equal(OpponentAsked, FakeSavedGames.Create);
+        _events.Should().Equal(RecordingOpponent.Asked, FakeSavedGames.Create);
         computer.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(new OpponentCall([], 1000));
         var saved = _savedGames.Created.Should().ContainSingle().Subject;
         saved.StartingFen.Should().Be(GameData.StartingFen);
@@ -79,12 +78,12 @@ public sealed class CreateGameTests
     [Fact]
     public async Task WhenTheComputerGivesNoFirstMoveNothingIsCreated()
     {
-        var computer = Answering(_ => new OpponentFailed("the engine is not running"));
+        var computer = RecordingOpponent.Answering(_events, _ => new OpponentFailed("the engine is not running"));
 
         var result = await UseCase(computer).RunAsync(PlayerId, Side.Black, Opponent.Computer(800), Cancellation);
 
         result.Value.Should().BeOfType<OpponentUnavailable>();
-        _events.Should().Equal(OpponentAsked);
+        _events.Should().Equal(RecordingOpponent.Asked);
         _logger.Entries.Should().BeEmpty();
     }
 
@@ -92,25 +91,15 @@ public sealed class CreateGameTests
     public async Task AFirstMoveThatMeansTheServerIsAtFaultCreatesNothingAndIsLogged()
     {
         // A move for Black, when White moves first.
-        var computer = Answering(_ => new OpponentMove("e7e5"));
+        var computer = RecordingOpponent.Answering(_events, _ => new OpponentMove("e7e5"));
 
         var result = await UseCase(computer).RunAsync(PlayerId, Side.Black, Opponent.Computer(800), Cancellation);
 
         result.Value.Should().BeOfType<GameFault>();
-        _events.Should().Equal(OpponentAsked);
+        _events.Should().Equal(RecordingOpponent.Asked);
         _logger.Entries.Should().Equal(
             (LogLevel.Error, "A computer game cannot be started: it chose a move that is not legal in the position."));
     }
 
     private CreateGame UseCase(FakeOpponent computer) => new(_savedGames, GameData.Rules, computer, _logger);
-
-    // An opponent that writes its calls into the same list as the saved games.
-    private FakeOpponent Answering(Func<OpponentCall, OpponentReply> reply) => new()
-    {
-        Answer = (call, _) =>
-        {
-            _events.Add(OpponentAsked);
-            return Task.FromResult(reply(call));
-        },
-    };
 }

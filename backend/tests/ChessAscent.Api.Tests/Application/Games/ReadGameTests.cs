@@ -1,5 +1,6 @@
 using ChessAscent.Api.Application.Games;
 using ChessAscent.Api.Domain.Games;
+using ChessAscent.Api.Tests.Infrastructure.Engine;
 using ChessAscent.Api.Tests.Infrastructure.Games;
 using ChessAscent.Api.Tests.Web.Games;
 using ChessAscent.Chess;
