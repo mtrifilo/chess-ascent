@@ -337,9 +337,11 @@ public sealed partial class DependencyDirectionTests
     // A type the compiler or a source generator wrote, such as an anonymous
     // type, the class behind a collection expression, or the OpenAPI
     // generator's cache of doc comments. Their names start with '<', which a
-    // name in C# cannot, so a hand-written type cannot pass for one; an
-    // attribute such as [GeneratedCode] could be put on any type, and is not
-    // taken as proof.
+    // name in C# cannot, so the only hand-written type that passes for one is
+    // a file-local (`file`) class, whose compiled name has the same shape;
+    // what a folder's type uses through such a class is charged to it (see
+    // Uses). An attribute such as [GeneratedCode] could be put on any type,
+    // and is not taken as proof.
     private static bool IsGenerated(Type type) => Outermost(type).Name.StartsWith('<');
 
     private static Type Outermost(Type type)

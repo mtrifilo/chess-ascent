@@ -35,15 +35,16 @@ internal readonly record struct TypeReference(Type Target, string Where);
 // return. With no flags they are Java's getFields and getMethods (public
 // members, inherited ones included); with the Declared flags below they are
 // getDeclaredFields and getDeclaredMethods. Leave out both Instance and
-// Static and they return nothing at all. Two things go further than Java's reflection. Generic type
-// arguments are kept at run time (no erasure), so List<Game> is a type of its
-// own whose GetGenericArguments() returns Game. And MethodBody.GetILAsByteArray
-// returns a method's compiled instructions, which Java's reflection does not
-// offer: there a tool reads the .class file with a bytecode library, as
-// ArchUnit does with ASM. Here the instructions are read by hand: each opcode
-// is one or two bytes, followed by an operand whose size the OpCode
-// describes, and an operand that names a type, method or field is a metadata
-// token that Module.ResolveMember turns back into the Type or MemberInfo.
+// Static and they return nothing at all. Two things go further than Java's
+// reflection. Generic type arguments are kept at run time (no erasure), so
+// List<Game> is a type of its own whose GetGenericArguments() returns Game.
+// And MethodBody.GetILAsByteArray returns a method's compiled instructions,
+// which Java's reflection does not offer: there a tool reads the .class file
+// with a bytecode library, as ArchUnit does with ASM. Here the instructions
+// are read by hand: each opcode is one or two bytes, followed by an operand
+// whose size the OpCode describes, and an operand that names a type, method
+// or field is a metadata token that Module.ResolveMember turns back into the
+// Type or MemberInfo.
 internal static class TypeReferences
 {
     private const BindingFlags Declared =
