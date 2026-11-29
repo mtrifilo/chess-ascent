@@ -1,4 +1,3 @@
-using ChessAscent.Api.Domain.Games;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

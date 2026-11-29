@@ -1,4 +1,4 @@
-namespace ChessAscent.Api.Domain.Games;
+namespace ChessAscent.Api.Infrastructure.Games;
 
 /// <summary>A row of the Moves table: one half-move of one game.</summary>
 internal sealed class Move

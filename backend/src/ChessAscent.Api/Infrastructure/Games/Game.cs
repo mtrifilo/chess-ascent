@@ -1,6 +1,7 @@
+using ChessAscent.Api.Domain.Games;
 using ChessAscent.Chess;
 
-namespace ChessAscent.Api.Domain.Games;
+namespace ChessAscent.Api.Infrastructure.Games;
 
 // LEARN: An entity class in EF Core is a plain class: no @Entity, @Id or
 // @Column annotations, and no base class. EF Core learns the mapping from

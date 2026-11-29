@@ -1,4 +1,3 @@
-using ChessAscent.Api.Domain.Games;
 using ChessAscent.Api.Infrastructure.Games;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
