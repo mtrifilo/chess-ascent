@@ -181,6 +181,11 @@ public sealed partial class DependencyDirectionTests
             }
 
             AddNamed(NamespaceName().Matches(code.Text), null);
+            foreach (Match match in StartUpCodeName().Matches(code.Text))
+            {
+                violations.Add($"{path}:{code.LineAt(match.Index)} uses Program: no folder depends on the start-up code in Program.cs, not even for a constant.");
+            }
+
             foreach (Match match in UsingAlias().Matches(code.Text))
             {
                 var aliased = match.Groups["target"].Value;
@@ -217,10 +222,10 @@ public sealed partial class DependencyDirectionTests
     // naming it, so a folder could use a constant, a nameof or a doc link
     // from a folder it must not depend on with nothing in its own source to
     // show it. None may name the project's namespaces. Three places are read:
-    // the source files' code; the MSBuild files the API project imports
-    // (its project file, and the Directory.*.props and .targets files in
-    // backend/ and backend/src/), for a <Using> item, and for a <Compile>
-    // item, which would bring in a source file from outside the project that
+    // the source files' code; every MSBuild file under backend/ apart from
+    // the test projects' (so the API's project file, every Directory.*.props
+    // and .targets it can pick up, and any file it imports from there), for
+    // a <Using> item, and for a <Compile> item, which would bring in a source file from outside the project that
     // no test reads; and the global usings the build generated from the
     // <Using> items, with MSBuild's properties already replaced by their
     // values.
@@ -239,18 +244,19 @@ public sealed partial class DependencyDirectionTests
             var code = Joined(Code(File.ReadAllText(file)));
             foreach (Match match in GlobalUsing().Matches(code.Text))
             {
-                var target = match.Groups["target"].Value;
-                if (target == "ChessAscent" || target == "ChessAscent.Api" || target.StartsWith("ChessAscent.Api.", StringComparison.Ordinal))
+                var clause = match.Groups["clause"].Value;
+                if (ProjectNamespace().IsMatch(clause))
                 {
-                    violations.Add($"{Path.GetRelativePath(backend, file)}:{code.LineAt(match.Index)}: global using of {target}");
+                    violations.Add($"{Path.GetRelativePath(backend, file)}:{code.LineAt(match.Index)}: global using {clause.Trim()}");
                 }
             }
         }
 
-        var buildFiles = Directory.EnumerateFiles(Project, "*.csproj")
-            .Concat(Directory.EnumerateFiles(backend, "Directory.*"))
-            .Concat(Directory.EnumerateFiles(Path.Combine(backend, "src"), "Directory.*"))
-            .Where(file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets");
+        var tests = Path.Combine(backend, "tests") + Path.DirectorySeparatorChar;
+        var buildFiles = Directory.EnumerateFiles(backend, "*.*", SearchOption.AllDirectories)
+            .Where(file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets")
+            .Where(file => !file.StartsWith(tests, StringComparison.Ordinal))
+            .Where(file => !file.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"));
         foreach (var file in buildFiles)
         {
             var text = File.ReadAllText(file);
@@ -293,11 +299,12 @@ public sealed partial class DependencyDirectionTests
     }
 
     // The source's code: each comment replaced by spaces, keeping its line
-    // breaks, and the @ that lets a keyword be a name taken off. String and
-    // character literals are kept as they are, so a // inside one is not
-    // taken for a comment. It reads C# well enough for these checks, not as
-    // the compiler does: a string inside an interpolated string's braces can
-    // end the literal early.
+    // breaks; the contents of each string and character literal replaced by
+    // spaces too, so that neither a // nor a word such as "namespace" inside
+    // one is read as code; and the @ that lets a keyword be a name taken off.
+    // It reads C# well enough for these checks, not as the compiler does: a
+    // string inside an interpolated string's braces can end the literal
+    // early.
     private static string Code(string source)
     {
         var code = new System.Text.StringBuilder(source.Length);
@@ -326,29 +333,33 @@ public sealed partial class DependencyDirectionTests
             {
                 var end = source.IndexOf("\"\"\"", index + 3, StringComparison.Ordinal);
                 end = end < 0 ? source.Length : end + 3;
-                code.Append(source, index, end - index);
-                index = end;
+                for (; index < end; index++)
+                {
+                    code.Append(source[index] == '\n' ? '\n' : ' ');
+                }
             }
             else if (rest[0] is '"' or '\'')
             {
-                var verbatim = index > 0 && source[index - 1] == '@';
+                var verbatim = IsVerbatim(source, index);
                 var quote = rest[0];
                 code.Append(quote);
                 index++;
-                while (index < source.Length && source[index] != quote)
+                while (index < source.Length && source[index] != quote && (verbatim || source[index] != '\n'))
                 {
                     if (source[index] == '\\' && !verbatim)
                     {
-                        code.Append(source[index++]);
+                        code.Append(' ');
+                        index++;
                     }
 
                     if (index < source.Length)
                     {
-                        code.Append(source[index++]);
+                        code.Append(source[index] == '\n' ? '\n' : ' ');
+                        index++;
                     }
                 }
 
-                if (index < source.Length)
+                if (index < source.Length && source[index] == quote)
                 {
                     code.Append(source[index++]);
                 }
@@ -364,6 +375,20 @@ public sealed partial class DependencyDirectionTests
         }
 
         return code.ToString();
+    }
+
+    // Whether the string literal whose opening quote is at index is
+    // verbatim: @"...", $@"..." or @$"...", where a backslash is not an
+    // escape.
+    private static bool IsVerbatim(string source, int index)
+    {
+        var before = index - 1;
+        while (before >= 0 && source[before] == '$')
+        {
+            before--;
+        }
+
+        return (before >= 0 && source[before] == '@') || (index > 0 && source[index - 1] == '@');
     }
 
     // The text with the white space around each dot taken out, since C#
@@ -525,10 +550,19 @@ public sealed partial class DependencyDirectionTests
     [GeneratedRegex(@"(?<![\w.])(?:global::)?(?:(?:ChessAscent\.)?Api\.(?<layer>Domain|Application|Infrastructure|Web)\b|(?<layer>Domain|Application|Infrastructure|Web)\.(?=[A-Z]))[\w.]*")]
     private static partial Regex NamespaceName();
 
-    // A global using of any kind (static, or an alias), with the namespace
-    // or type it names.
-    [GeneratedRegex(@"\bglobal\s+using\s+(?:static\s+)?(?:\w+\s*=\s*)?(?:global::)?(?<target>[\w.]+)")]
+    // A global using of any kind (static, or an alias, of a generic type
+    // too), with everything it names.
+    [GeneratedRegex(@"\bglobal\s+using\b(?<clause>[^;]*);")]
     private static partial Regex GlobalUsing();
+
+    // ChessAscent or ChessAscent.Api, or any namespace under the latter,
+    // but not the chess rules' ChessAscent.Chess.
+    [GeneratedRegex(@"\bChessAscent\b(?!\s*\.\s*Chess\b)")]
+    private static partial Regex ProjectNamespace();
+
+    // The start-up code's class used as a name.
+    [GeneratedRegex(@"\bProgram\b")]
+    private static partial Regex StartUpCodeName();
 
     // A using alias, global or not, with what it stands for.
     [GeneratedRegex(@"\busing\s+(?:static\s+)?\w+\s*=\s*(?:global::)?(?<target>[\w.]+)\s*;")]
@@ -541,6 +575,6 @@ public sealed partial class DependencyDirectionTests
     // In an MSBuild file, over as many lines as it takes: a <Using> item that
     // names the project's namespaces or builds its name from a property, or
     // any <Compile> item.
-    [GeneratedRegex(@"<Using\b[^>]*\b(?:Include|Update)\s*=\s*[""'][^""']*(?:ChessAscent|\$\()[^""']*[""'][^>]*>|<Compile\b[^>]*>")]
+    [GeneratedRegex(@"<Using\b[^>]*\b(?:Include|Update)\s*=\s*[""'][^""']*(?:ChessAscent|\$\()[^""']*[""'][^>]*>|<Compile\b[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex BuildItem();
 }
