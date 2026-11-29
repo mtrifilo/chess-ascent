@@ -25,7 +25,8 @@ internal readonly record struct TypeReference(Type Target, string Where);
 /// member compared or passed as a value, which is copied as a number;
 /// <c>nameof</c>, which becomes a string; a <c>using</c> directive or a doc
 /// comment; and the signature behind a <c>calli</c> instruction, which C#
-/// emits only for function pointers. The source scan in
+/// emits only for function pointers. It also does not read the attributes
+/// on an event or on a generic type parameter. The source scan in
 /// <see cref="DependencyDirectionTests"/> sees the first four where the
 /// namespace they come from is written in full.
 /// </para>

@@ -15,7 +15,8 @@ namespace ChessAscent.Api.Tests;
 // that calls each folder's registration and mapping methods. The exception
 // covers exactly the class the compiler makes of Program.cs's top-level
 // statements, Program, and the classes nested in it (the state machine of
-// its asynchronous Main, and its lambdas). The registration methods
+// its asynchronous Main, and its lambdas); a type in a folder that uses
+// Program fails like any other wrong-way use. The registration methods
 // themselves (AddGames, AddAccounts and the rest) sit in the folders and are
 // held to their folder's rule like any other code. No type of this project
 // is excepted.
@@ -30,7 +31,8 @@ namespace ChessAscent.Api.Tests;
 // A folder is told by namespace, which the build keeps equal to the folder
 // (ChessAscent.Api.Web.Games for Web/Games): .editorconfig turns on IDE0130
 // for the API project, and a namespace out of step with its folder fails the
-// build.
+// build. A file that declares no namespace is not IDE0130's to catch; its
+// types are outside the four folders, which the second test refuses.
 //
 // The tests guard against mistakes, such as a using left behind or a type
 // reached for across the rule, not against a reference hidden on purpose.
@@ -42,11 +44,16 @@ namespace ChessAscent.Api.Tests;
 //     anywhere in a file of another folder, in a using, a qualified name, a
 //     doc comment's link or a plain comment.
 // What they do not see:
-//   - a constant, an enum value or a nameof taken from a forbidden folder
-//     through a name that is not written in full (with a using it is seen),
-//     since the compiler copies the value and leaves no trace of the type;
+//   - a constant, an enum value, a nameof or a doc comment's link that
+//     refers to a forbidden folder's type, or to Program, without that
+//     folder's full namespace written in the file (with a using it is seen):
+//     the compiler copies the value or the name and leaves no trace of the
+//     type, and a name written relative to ChessAscent.Api, such as
+//     Infrastructure.Games.GameStore, does not match the scan;
+//   - the attributes on an event or on a generic type parameter (see
+//     TypeReferences);
 //   - a reference hidden on purpose, for instance through an alias, a global
-//     using, a build file, or a name written relative to ChessAscent.Api.
+//     using, a build file, or a file-local class in the global namespace.
 public sealed partial class DependencyDirectionTests
 {
     // LEARN: Assembly.GetTypes() lists every type compiled into the
@@ -228,8 +235,9 @@ public sealed partial class DependencyDirectionTests
     // A type the compiler or a source generator wrote, such as an anonymous
     // type, the class behind a collection expression, or the OpenAPI
     // generator's cache of doc comments: their names start with '<', which a
-    // name in C# cannot (a file-local class's compiled name has the same
-    // shape, and is not read).
+    // name in C# cannot. A file-local class's compiled name has the same
+    // shape: one in a folder's namespace is read like any other type there,
+    // and only one outside the four folders is let through.
     private static bool IsGenerated(Type type) => Outermost(type).Name.StartsWith('<');
 
     private static Type Outermost(Type type)
@@ -246,6 +254,6 @@ public sealed partial class DependencyDirectionTests
 
     // The full namespace of one of the four folders, such as
     // ChessAscent.Api.Web.Games.
-    [GeneratedRegex(@"\bChessAscent\.Api\.(?<layer>Domain|Application|Infrastructure|Web)\b[\w.]*")]
+    [GeneratedRegex(@"\bChessAscent\.Api\.(?<layer>Domain|Application|Infrastructure|Web)\b(?:\.\w+)*")]
     private static partial Regex FolderNamespace();
 }
