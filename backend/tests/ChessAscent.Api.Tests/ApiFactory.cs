@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using ChessAscent.Api.Infrastructure.Database;
 using ChessAscent.Api.Infrastructure.Engine;
 using ChessAscent.Api.Infrastructure.Hints;
@@ -76,11 +77,41 @@ public sealed class ApiFactory(PostgresFixture postgres) : WebApplicationFactory
         }));
     }
 
+    // base.CreateHost builds the host, which runs Program.cs on a thread of
+    // its own, and then waits for that thread to start it; the wait reads the
+    // host's services. When the host fails to start, app.RunAsync() in
+    // Program.cs disposes it in a finally block, and if that happens before
+    // the wait reads the services, the wait fails with an
+    // ObjectDisposedException in place of the start-up error. The host logs
+    // the error before RunAsync disposes it (StartUpFailureLog keeps it), so
+    // it is thrown from here instead, as the wait would have thrown it.
+    // Without a logged error, the ObjectDisposedException goes through as it
+    // is. A failure earlier in Program.cs, such as the migration, never
+    // disposes the host, so it never comes this way.
     protected override IHost CreateHost(IHostBuilder builder)
     {
+        var startUpFailure = new StartUpFailureLog();
+        builder.ConfigureLogging(startUpFailure.AddTo);
+
+        // LEARN: ExceptionDispatchInfo.Throw rethrows an exception that was
+        // thrown somewhere else, here on another thread, and keeps its stack
+        // trace from there, adding this place to it. `throw failure;` would
+        // start the trace again from this line, so the error would seem to
+        // come from here. Java keeps the trace a Throwable recorded when it
+        // was created however it is rethrown, so it has no need of this.
+        // The `throw;` after it never runs: Throw never returns, but the
+        // compiler's check that every path ends does not know that.
         lock (StartUpLock)
         {
-            return base.CreateHost(builder);
+            try
+            {
+                return base.CreateHost(builder);
+            }
+            catch (ObjectDisposedException) when (startUpFailure.Exception is { } failure)
+            {
+                ExceptionDispatchInfo.Throw(failure);
+                throw;
+            }
         }
     }
 }
