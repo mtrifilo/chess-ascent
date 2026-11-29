@@ -18,6 +18,7 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
 {
     public const string Create = "create";
     public const string Load = "load";
+    public const string List = "list";
 
     /// <summary>The id of the account that owns <see cref="Stored"/>.</summary>
     public const string OwnerId = "owner-1";
@@ -40,6 +41,12 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
     /// it, as a load of another account's game finds nothing.
     /// </summary>
     public SavedGame? Stored { get; set; }
+
+    /// <summary>The page every call to <see cref="ListAsync"/> returns.</summary>
+    public GameSummaryPage Page { get; set; } = new([], Next: null);
+
+    /// <summary>The arguments of every call to <see cref="ListAsync"/>, oldest first.</summary>
+    public List<(string OwnerId, GameProgress Status, GameListCursor? After, int PageSize)> Listed { get; } = [];
 
     /// <summary>Records the call and returns the game as it would be saved.</summary>
     public Task<SavedGame> CreateAsync(
@@ -75,8 +82,12 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
     }
 
     public Task<GameSummaryPage> ListAsync(
-        string ownerId, GameProgress status, GameListCursor? after, int pageSize, CancellationToken cancellationToken) =>
-        throw new InvalidOperationException("The games were not expected to be listed.");
+        string ownerId, GameProgress status, GameListCursor? after, int pageSize, CancellationToken cancellationToken)
+    {
+        Events.Add(List);
+        Listed.Add((ownerId, status, after, pageSize));
+        return Task.FromResult(Page);
+    }
 
     public Task<AppendResult> AppendMovesAsync(
         string ownerId,

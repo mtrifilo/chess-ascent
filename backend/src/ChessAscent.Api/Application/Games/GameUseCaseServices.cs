@@ -26,6 +26,7 @@ public static class GameUseCaseServices
         // refused.
         services.AddScoped<CreateGame>();
         services.AddScoped<ReadGame>();
+        services.AddScoped<ListGames>();
 
         return services;
     }

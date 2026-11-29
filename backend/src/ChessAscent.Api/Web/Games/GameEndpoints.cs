@@ -252,7 +252,7 @@ public static partial class GameEndpoints
         string? status,
         ClaimsPrincipal principal,
         UserManager<IdentityUser> users,
-        GameStore store,
+        ListGames listGames,
         CancellationToken cancellationToken,
         [Range(1, MaxPageSize)] int pageSize = DefaultPageSize,
         string? cursor = null)
@@ -273,7 +273,7 @@ public static partial class GameEndpoints
             after = decoded;
         }
 
-        var page = await store.ListAsync(PlayerId(principal, users), progress, after, pageSize, cancellationToken);
+        var page = await listGames.RunAsync(PlayerId(principal, users), progress, after, pageSize, cancellationToken);
         return TypedResults.Ok(GameMapping.ToResponse(page));
     }
 
