@@ -39,7 +39,7 @@ namespace ChessAscent.Api.Infrastructure.Games;
 // LEARN: TimeProvider is .NET's counterpart of java.time.Clock: code asks it
 // for the time instead of calling DateTimeOffset.UtcNow, so a test can supply
 // one that returns whatever time it needs.
-public sealed class GameStore(AppDbContext database, TimeProvider clock)
+public sealed class GameStore(AppDbContext database, TimeProvider clock) : ISavedGames
 {
     /// <summary>Creates an ongoing game with no moves.</summary>
     /// <param name="ownerId">The id of the account the game belongs to, which must exist.</param>

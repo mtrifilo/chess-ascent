@@ -38,9 +38,9 @@ using ChessAscent.Api.Web.Security;
 // layered Spring application, where the service package depends on the
 // package that talks to the outside: IOpponent and IHintProvider live in
 // Application/, and Infrastructure/ depends on Application/ to implement
-// them (dependency inversion, or "ports and adapters"). The saved-games
-// store has no such interface: GameStore is a concrete class in
-// Infrastructure/, used directly. This file stands outside the four and
+// them (dependency inversion, or "ports and adapters"). The saved games
+// are reached the same way, through ISavedGames, which GameStore in
+// Infrastructure/ implements. This file stands outside the four and
 // wires them together: it calls the service registration, middleware and
 // endpoint methods of Infrastructure/ and Web/, and runs the database
 // migration.
@@ -57,8 +57,9 @@ using ChessAscent.Api.Web.Security;
 // the account services wire Identity to the database from Web/; the
 // registration code in Infrastructure/ tags its readiness checks with
 // HealthEndpoints.ReadinessTag from Web/; and IOpponent, IHintProvider and
-// SavedGame in Application/ import Infrastructure/ namespaces so that
-// their doc comments can link to the classes that implement or store them.
+// the results of the saved games' operations in Application/ import
+// Infrastructure/ namespaces so that their doc comments can link to the
+// classes that implement them.
 
 // LEARN: This file has no class and no `static void Main`. C# allows one file
 // per application to hold "top-level statements": the compiler wraps them in

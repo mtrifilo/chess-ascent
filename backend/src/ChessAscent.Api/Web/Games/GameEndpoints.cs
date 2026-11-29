@@ -265,7 +265,7 @@ public static partial class GameEndpoints
         GameListCursor? after = null;
         if (cursor is not null)
         {
-            if (!GameListCursor.TryDecode(cursor, out var decoded))
+            if (!GameListCursorText.TryDecode(cursor, out var decoded))
             {
                 return FieldProblem(CursorParameter, MalformedCursorMessage);
             }
