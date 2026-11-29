@@ -15,7 +15,7 @@ Release 1 is a full game against a computer opponent, run on your own machine. T
 
 The computer opponent is Maia-3, a neural network trained to play like people of a given rating. The hints come from Fairy-Stockfish, a classical chess engine, at full strength. The front end is Next.js, with Bun for installs and scripts; the back end is C# on .NET, with PostgreSQL.
 
-The steps below were followed, in order, from a fresh clone on macOS 26 on an Apple Silicon Mac, up to a game played against the real engines. On Linux, continuous integration builds the code and runs the fast tests and the end-to-end test on every change, and the slow rules tests on each push to `main`; neither the engine set-up scripts nor the engine contract tests run on Linux anywhere.
+The steps below were followed, in order, from a fresh clone on macOS 26 on an Apple Silicon Mac, up to a game played against the real engines. On Linux, continuous integration builds the code and runs the fast tests and the end-to-end test on every change, and the slow rules tests on each push to `main`; neither the engine set-up scripts nor the engine contract tests run in CI, and they were not run on Linux for this README.
 
 Each block of commands below starts at the repository root.
 
