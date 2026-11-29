@@ -110,3 +110,32 @@ internal sealed class HintFaultException(Guid gameId, string reason)
 
     public string Reason { get; } = reason;
 }
+
+/// <summary>
+/// Something on the server is wrong with the game: what is saved, or what the
+/// computer answered about it. It is not something the player did, and
+/// asking again does not help. The details have been logged, and nothing was
+/// saved.
+/// </summary>
+internal readonly record struct GameFault;
+
+/// <summary>
+/// The log lines for a game the server is at fault over, written where the
+/// fault is found: by a use case that returns <see cref="GameFault"/>, or by
+/// the games endpoints' filter when a handler throws one of the exceptions
+/// above. None holds text that the game or an engine wrote.
+/// </summary>
+internal static partial class GameFaultLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Saved game {GameId} cannot be rebuilt: {Reason}.")]
+    public static partial void LogUnrebuildable(ILogger logger, Guid gameId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Computer game {GameId} cannot be played: {Reason}.")]
+    public static partial void LogUnplayable(ILogger logger, Guid gameId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "A computer game cannot be started: {Reason}.")]
+    public static partial void LogUnstartable(ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "No hint can be given in game {GameId}: {Reason}.")]
+    public static partial void LogNoHint(ILogger logger, Guid gameId, string reason);
+}

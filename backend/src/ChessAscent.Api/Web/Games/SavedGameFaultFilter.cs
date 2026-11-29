@@ -14,11 +14,11 @@ namespace ChessAscent.Api.Web.Games;
 // so it sees the matched endpoint and its bound arguments in the invocation
 // context.
 /// <summary>
-/// Answers 500 when a handler finds a saved game it cannot rebuild, a
-/// computer game it cannot play, or a hint it cannot give, after logging
-/// which game it was. The game is left as it is.
+/// Answers 500 when a handler throws because it finds a saved game it cannot
+/// rebuild, a computer game it cannot play, or a hint it cannot give, after
+/// logging which game it was. The game is left as it is.
 /// </summary>
-internal sealed partial class SavedGameFaultFilter(ILogger<SavedGameFaultFilter> logger) : IEndpointFilter
+internal sealed class SavedGameFaultFilter(ILogger<SavedGameFaultFilter> logger) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
@@ -28,38 +28,27 @@ internal sealed partial class SavedGameFaultFilter(ILogger<SavedGameFaultFilter>
         }
         catch (UnrebuildableGameException exception)
         {
-            LogUnrebuildable(logger, exception.GameId, exception.Reason);
+            GameFaultLog.LogUnrebuildable(logger, exception.GameId, exception.Reason);
             return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
         catch (ComputerGameFaultException exception)
         {
             if (exception.GameId is { } gameId)
             {
-                LogUnplayable(logger, gameId, exception.Reason);
+                GameFaultLog.LogUnplayable(logger, gameId, exception.Reason);
             }
             else
             {
-                LogUnstartable(logger, exception.Reason);
+                GameFaultLog.LogUnstartable(logger, exception.Reason);
             }
 
             return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
         catch (HintFaultException exception)
         {
-            LogNoHint(logger, exception.GameId, exception.Reason);
+            GameFaultLog.LogNoHint(logger, exception.GameId, exception.Reason);
             return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Saved game {GameId} cannot be rebuilt: {Reason}.")]
-    private static partial void LogUnrebuildable(ILogger logger, Guid gameId, string reason);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Computer game {GameId} cannot be played: {Reason}.")]
-    private static partial void LogUnplayable(ILogger logger, Guid gameId, string reason);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "A computer game cannot be started: {Reason}.")]
-    private static partial void LogUnstartable(ILogger logger, string reason);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "No hint can be given in game {GameId}: {Reason}.")]
-    private static partial void LogNoHint(ILogger logger, Guid gameId, string reason);
 }

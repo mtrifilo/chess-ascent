@@ -28,7 +28,7 @@ namespace ChessAscent.Api.Web.Games;
 /// or is given for an opponent of kind <c>none</c>, and a plain 400 problem
 /// when the body cannot be read; 401; 403 when a page on another origin
 /// started the request; 500 when what the computer answered means the server
-/// is at fault (see <see cref="ComputerGameFaultException"/>); and 503 with <see cref="OpponentUnavailableDetail"/> when
+/// is at fault (see <see cref="GameFault"/>); and 503 with <see cref="OpponentUnavailableDetail"/> when
 /// the computer did not make its first move. In every case but 201 no game
 /// is created.
 /// </para>
@@ -315,9 +315,7 @@ public static partial class GameEndpoints
         CreateGameRequest request,
         ClaimsPrincipal principal,
         UserManager<IdentityUser> users,
-        GameStore store,
-        IChessRules rules,
-        IOpponent computer,
+        CreateGame createGame,
         CancellationToken cancellationToken)
     {
         if (StrengthProblem(request.Opponent) is { } message)
@@ -330,27 +328,14 @@ public static partial class GameEndpoints
         // Validation has refused a missing side and a missing kind, so both have values.
         var playerSide = request.PlayerSide!.Value;
         var opponent = ChosenOpponent(request.Opponent);
-        var board = rules.NewGame();
-        var startingFen = board.Fen;
 
-        // The computer's first move, when it has White, is asked for before
-        // anything is saved, so a game is created with it or not at all.
-        IReadOnlyList<PlayedMove>? firstMoves = await computer.PlayComputerTurnAsync(
-                opponent, playerSide, board, cancellationToken) switch
+        return (await createGame.RunAsync(playerId, playerSide, opponent, cancellationToken)) switch
         {
-            MovePlayed first => [first.Move],
-            NotComputersTurn => [],
-            OpponentUnavailable => null,
-            OpponentFault fault => throw new ComputerGameFaultException(gameId: null, fault.Reason),
+            GameCreated created => TypedResults.Created(
+                $"/games/{created.Game.Id}", GameMapping.ToResponse(created.Game, created.Board)),
+            OpponentUnavailable => OpponentUnavailableProblem(),
+            GameFault => ServerFaultProblem(),
         };
-        if (firstMoves is null)
-        {
-            return OpponentUnavailableProblem();
-        }
-
-        var game = await store.CreateAsync(
-            playerId, playerSide, opponent, startingFen, firstMoves, board.Status, cancellationToken);
-        return TypedResults.Created($"/games/{game.Id}", GameMapping.ToResponse(game, board));
     }
 
     /// <summary>One of the signed-in player's games.</summary>
@@ -618,6 +603,11 @@ public static partial class GameEndpoints
 
     private static ProblemHttpResult ConflictProblem() =>
         TypedResults.Problem(MoveConflictDetail, statusCode: StatusCodes.Status409Conflict);
+
+    // The details are in the log, written where the fault was found, and
+    // the answer says nothing of them.
+    private static ProblemHttpResult ServerFaultProblem() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
 
     // 503 rather than another 4xx or 5xx: the request was right and the
     // server is not broken, but a service it depends on gave no answer this

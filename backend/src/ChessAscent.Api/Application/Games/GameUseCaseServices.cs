@@ -1,0 +1,31 @@
+namespace ChessAscent.Api.Application.Games;
+
+public static class GameUseCaseServices
+{
+    /// <summary>
+    /// Registers the games use cases, which the games endpoints take as
+    /// handler parameters. What they need from outside is registered by
+    /// Infrastructure/: <see cref="ISavedGames"/>, the computer opponent and
+    /// the chess rules.
+    /// </summary>
+    public static IServiceCollection AddGameUseCases(this IServiceCollection services)
+    {
+        // LEARN: A service's lifetime follows its dependencies. Each use case
+        // takes an ISavedGames, which is Scoped because the game store behind
+        // it uses the request's AppDbContext (see EngineServices for the
+        // three lifetimes). So the use cases are Scoped too: one instance per
+        // request, given that request's store. A Spring @Service is a
+        // singleton, and can hold a repository all the same, because what
+        // Spring injects for an EntityManager is a shared proxy that finds the
+        // current transaction's EntityManager on each call. .NET injects the
+        // object itself, so a Singleton use case would keep the AppDbContext
+        // of the first request that created it and share it with every later
+        // one, at once; in Development the container refuses to build such a
+        // graph. The opponent, the chess rules and the logger are Singletons,
+        // which a Scoped service may take: it is the other way round that is
+        // refused.
+        services.AddScoped<CreateGame>();
+
+        return services;
+    }
+}
