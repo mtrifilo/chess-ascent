@@ -409,7 +409,7 @@ public static partial class GameEndpoints
     // cancelled request stops at whichever wait it has reached with an
     // OperationCanceledException, which skips the save; and if the
     // cancellation comes just after the computer has answered, the save
-    // refuses to begin (see GameStore.AppendMovesAsync).
+    // refuses to begin (see ISavedGames.AppendMovesAsync).
     private static async Task<Results<Ok<GameResponse>, ValidationProblem, ProblemHttpResult>> PlayMoveAsync(
         Guid id,
         PlayMoveRequest request,
@@ -458,8 +458,8 @@ public static partial class GameEndpoints
     // The JSON converter refuses numbers, and reads a comma-separated list of
     // names as the members combined bit by bit (see JsonServices). With
     // OpponentKind's two members, 0 and 1, every value it can produce is a
-    // named member, so the unnamed-value check (CS8524, see GameStore.WinFor)
-    // is switched off here. A third member would make "computer,<new>" an
+    // named member, so the unnamed-value check (CS8524, which the game
+    // store's WinFor explains) is switched off here. A third member would make "computer,<new>" an
     // unnamed value that throws, and would need Enum.IsDefined refused with
     // 400 before this switch.
 #pragma warning disable CS8524

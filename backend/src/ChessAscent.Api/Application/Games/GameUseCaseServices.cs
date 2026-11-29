@@ -12,14 +12,14 @@ public static class GameUseCaseServices
     {
         // LEARN: A service's lifetime follows its dependencies. Each use case
         // takes an ISavedGames, which is Scoped because the game store behind
-        // it uses the request's AppDbContext (see EngineServices for the
+        // it uses the request's database context (see EngineServices for the
         // three lifetimes). So the use cases are Scoped too: one instance per
         // request, given that request's store. A Spring @Service is a
         // singleton, and can hold a repository all the same, because what
         // Spring injects for an EntityManager is a shared proxy that finds the
         // current transaction's EntityManager on each call. .NET injects the
-        // object itself, so a Singleton use case would keep the AppDbContext
-        // of the first request that created it and share it with every later
+        // object itself, so a Singleton use case would keep the database
+        // context of the first request that created it and share it with every later
         // one, at once; in Development the container refuses to build such a
         // graph. The opponent, the chess rules and the logger are Singletons,
         // which a Scoped service may take: it is the other way round that is
