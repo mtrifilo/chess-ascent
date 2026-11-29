@@ -244,22 +244,18 @@ public sealed class GiveHintTests
     public async Task ACountTheSavedGamesRefuseIsAnsweredAsTheyAnswered(string refusal)
     {
         var game = _savedGames.Stored = SavedGames.Ongoing(Opponent.Computer(800), Side.White);
-        _savedGames.CountHintAnswer = _ => refusal switch
+        HintCountResult answer = refusal switch
         {
             "not found" => new GameNotFound(),
             "finished" => new GameFinished(),
             _ => new HalfMoveConflict(),
         };
+        _savedGames.CountHintAnswer = _ => answer;
         var hints = RecordingHintProvider.Answering(_events, _ => new HintMove("e2e4"));
 
         var result = await UseCase(hints).RunAsync(FakeSavedGames.OwnerId, game.Id, 1, Cancellation);
 
-        result.Value.Should().BeOfType(refusal switch
-        {
-            "not found" => typeof(GameNotFound),
-            "finished" => typeof(GameFinished),
-            _ => typeof(HalfMoveConflict),
-        });
+        result.Value.Should().BeOfType(answer.Value!.GetType());
         _events.Should().Equal(FakeSavedGames.Load, RecordingHintProvider.Asked, FakeSavedGames.CountHint);
     }
 

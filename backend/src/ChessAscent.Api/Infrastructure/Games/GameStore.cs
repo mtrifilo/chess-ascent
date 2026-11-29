@@ -33,11 +33,10 @@ namespace ChessAscent.Api.Infrastructure.Games;
 // for the time instead of calling DateTimeOffset.UtcNow, so a test can supply
 // one that returns whatever time it needs.
 // LEARN: `partial` splits one class across files, as it does for the games
-// endpoints: each operation of the store is in a file of its own
-// (GameStore.Create.cs, .Load.cs, .List.cs, .Moves.cs, .Hints.cs and
-// .Resign.cs), and this file declares the class with what it is built
-// from and holds the helpers the operations share, which stay private to
-// the class. In Java the helpers would have to be in the same file, or
+// endpoints: each operation of the store is in a file of its own,
+// GameStore.<Operation>.cs, and this file declares the class with what it
+// is built from and holds the helpers the operations share, which stay
+// private to the class. In Java the helpers would have to be in the same file, or
 // widened to package-private in a class of their own.
 public sealed partial class GameStore(AppDbContext database, TimeProvider clock) : ISavedGames
 {

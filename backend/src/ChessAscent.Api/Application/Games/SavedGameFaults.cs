@@ -111,14 +111,14 @@ internal static partial class GameFaultLog
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Saved game {GameId} cannot be rebuilt: {Reason}.")]
-    public static partial void LogUnrebuildable(ILogger logger, Guid gameId, string reason);
+    private static partial void LogUnrebuildable(ILogger logger, Guid gameId, string reason);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Computer game {GameId} cannot be played: {Reason}.")]
-    public static partial void LogUnplayable(ILogger logger, Guid gameId, string reason);
+    private static partial void LogUnplayable(ILogger logger, Guid gameId, string reason);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A computer game cannot be started: {Reason}.")]
-    public static partial void LogUnstartable(ILogger logger, string reason);
+    private static partial void LogUnstartable(ILogger logger, string reason);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "No hint can be given in game {GameId}: {Reason}.")]
-    public static partial void LogNoHint(ILogger logger, Guid gameId, string reason);
+    private static partial void LogNoHint(ILogger logger, Guid gameId, string reason);
 }

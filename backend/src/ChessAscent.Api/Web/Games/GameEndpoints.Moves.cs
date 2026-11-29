@@ -54,6 +54,10 @@ public static partial class GameEndpoints
     /// <summary>The validation message for text that is not a move in UCI form.</summary>
     public const string MalformedMoveMessage = "Not a move in UCI form, such as e2e4 or e7e8q.";
 
+    // The key validation reports the move's errors under: the property's
+    // path in C#.
+    private const string UciField = nameof(PlayMoveRequest.Uci);
+
     /// <summary>
     /// Plays one move in one of the signed-in player's games, then the
     /// computer's reply when it has the other side, and answers with the game

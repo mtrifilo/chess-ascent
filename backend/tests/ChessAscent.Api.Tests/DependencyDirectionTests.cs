@@ -30,8 +30,6 @@ public sealed partial class DependencyDirectionTests
 {
     private static readonly Assembly Api = typeof(Program).Assembly;
 
-    private static readonly string[] Layers = ["Domain", "Application", "Infrastructure", "Web"];
-
     // What each folder may refer to, besides itself, and the rule a
     // reference elsewhere breaks.
     private static readonly Dictionary<string, (string[] MayUse, string Rule)> Rules = new()
@@ -42,15 +40,18 @@ public sealed partial class DependencyDirectionTests
         ["Web"] = (["Application", "Domain"], "Web/ depends only on Application/ and Domain/, never on Infrastructure/; only Program.cs puts the two together"),
     };
 
+    private static readonly string[] Layers = [.. Rules.Keys];
+
     [Fact]
     public void NoTypeInAFolderUsesATypeInAFolderItMustNotDependOn()
     {
         var violations = Api.GetTypes()
             .Where(type => LayerOf(type) is not null)
             .SelectMany(type => TypeReferences.Of(type)
-                .Where(reference => BrokenRule(type, reference.Target) is not null)
-                .GroupBy(reference => reference.Target)
-                .Select(uses => Violation(type, uses.Key, [.. uses.Select(use => use.Where).Distinct()])))
+                .Select(reference => (Reference: reference, Rule: BrokenRule(type, reference.Target)))
+                .Where(use => use.Rule is not null)
+                .GroupBy(use => (use.Reference.Target, Rule: use.Rule!))
+                .Select(uses => Violation(type, uses.Key.Target, uses.Key.Rule, [.. uses.Select(use => use.Reference.Where).Distinct()])))
             .Order(StringComparer.Ordinal)
             .ToList();
 
@@ -145,7 +146,7 @@ public sealed partial class DependencyDirectionTests
 
     // One line for every use of target by source: the two types, their
     // folders, the first place the use is found, and the rule it breaks.
-    private static string Violation(Type source, Type target, List<string> places)
+    private static string Violation(Type source, Type target, string rule, List<string> places)
     {
         var more = places.Count switch
         {
@@ -154,7 +155,7 @@ public sealed partial class DependencyDirectionTests
             _ => $" and {places.Count - 1} more places",
         };
         return $"{Name(source)} ({FolderOf(source)}) uses {Name(target)} ({FolderOf(target)}), "
-            + $"in {places[0]}{more}: {BrokenRule(source, target)}.";
+            + $"in {places[0]}{more}: {rule}.";
     }
 
     private static string FolderOf(Type type) => LayerOf(type) is { } layer ? $"{layer}/" : "Program.cs";

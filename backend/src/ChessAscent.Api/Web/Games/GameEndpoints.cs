@@ -11,10 +11,9 @@ namespace ChessAscent.Api.Web.Games;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Each endpoint is in a file of its own, named after what it does
-/// (GameEndpoints.List.cs, .Create.cs, .Read.cs, .Moves.cs, .Resign.cs and
-/// .Hints.cs), whose remarks list the answers it can get. This file maps the
-/// routes and holds what the handlers share.
+/// Each endpoint is in a file of its own, GameEndpoints.&lt;Operation&gt;.cs,
+/// whose remarks list the answers it can get. This file maps the routes and
+/// holds what the handlers share.
 /// </para>
 /// </remarks>
 // LEARN: `partial` lets one class be written across several files, which the
@@ -39,10 +38,6 @@ public static partial class GameEndpoints
     /// </summary>
     public const string OpponentUnavailableDetail =
         "The computer did not make its move, so nothing was saved. Send the same request again to try once more.";
-
-    // The keys validation reports errors under: each property's path in C#.
-    private const string OpponentStrengthField = nameof(CreateGameRequest.Opponent) + "." + nameof(OpponentRequest.Strength);
-    private const string UciField = nameof(PlayMoveRequest.Uci);
 
     public static IEndpointRouteBuilder MapGameEndpoints(this IEndpointRouteBuilder endpoints)
     {

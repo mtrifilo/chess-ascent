@@ -2,6 +2,7 @@ using ChessAscent.Api.Application.Games;
 using ChessAscent.Api.Domain.Games;
 using ChessAscent.Api.Tests.Infrastructure.Engine;
 using ChessAscent.Api.Tests.Infrastructure.Games;
+using ChessAscent.Api.Tests.Web.Games;
 using ChessAscent.Chess;
 using Microsoft.Extensions.Logging;
 
@@ -126,7 +127,7 @@ public sealed class ResignGameTests
         {
             "illegal" => SavedGames.Unchecked(new PlayedMove("e2e5", "e5")),
             "gap" => SavedGames.Ongoing(Opponent.None, Side.White, "e2e4") with { MovesNumberedInOrder = false },
-            _ => SavedGames.Ongoing(Opponent.None, Side.White, "f2f3", "e7e5", "g2g4", "d8h4"),
+            _ => SavedGames.Ongoing(Opponent.None, Side.White, GameRequests.FoolsMate),
         };
 
         var outcome = await UseCase().RunAsync(FakeSavedGames.OwnerId, SavedGames.GameId, Cancellation);

@@ -23,6 +23,10 @@ namespace ChessAscent.Api.Web.Games;
 /// </remarks>
 public static partial class GameEndpoints
 {
+    // The key validation reports a strength's errors under: the property's
+    // path in C#.
+    private const string OpponentStrengthField = nameof(CreateGameRequest.Opponent) + "." + nameof(OpponentRequest.Strength);
+
     /// <summary>The validation message for a strength the computer does not play at.</summary>
     public static readonly string UnofferedStrengthMessage =
         $"The computer plays at one of these strengths: {string.Join(", ", OpponentStrengths.Offered)}.";
