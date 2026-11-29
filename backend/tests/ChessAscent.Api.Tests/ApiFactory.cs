@@ -84,7 +84,8 @@ public sealed class ApiFactory(PostgresFixture postgres) : WebApplicationFactory
     // it does so before the wait has begun, the wait fails with an
     // ObjectDisposedException in place of the start-up error. The host logs
     // the error before it disposes itself, so it is thrown from here instead,
-    // as the wait would have thrown it.
+    // as the wait would have thrown it. Without a logged error, the
+    // ObjectDisposedException goes through as it is.
     protected override IHost CreateHost(IHostBuilder builder)
     {
         var startUpFailure = new StartUpFailureLog();
@@ -118,23 +119,23 @@ public sealed class ApiFactory(PostgresFixture postgres) : WebApplicationFactory
         // The name of the event the host logs its start-up failure under.
         private const string StartUpFaulted = "HostedServiceStartupFaulted";
 
-        private Exception? _exception;
+        private volatile Exception? _exception;
 
-        public Exception? Exception => Volatile.Read(ref _exception);
+        public Exception? Exception => _exception;
 
         public ILogger CreateLogger(string categoryName) => this;
 
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
 
-        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+        public bool IsEnabled(LogLevel logLevel) => true;
 
         public void Log<TState>(
             LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             if (eventId.Name == StartUpFaulted && exception is not null)
             {
-                Interlocked.CompareExchange(ref _exception, exception, null);
+                _exception = exception;
             }
         }
 
