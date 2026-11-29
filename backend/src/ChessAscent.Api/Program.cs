@@ -1,14 +1,64 @@
-using ChessAscent.Api.ApiDocument;
-using ChessAscent.Api.Database;
-using ChessAscent.Api.Engine;
-using ChessAscent.Api.Features.Accounts;
-using ChessAscent.Api.Features.AppVersion;
-using ChessAscent.Api.Features.Games;
-using ChessAscent.Api.Features.Health;
-using ChessAscent.Api.Hints;
-using ChessAscent.Api.Json;
-using ChessAscent.Api.Opponents;
-using ChessAscent.Api.Security;
+using ChessAscent.Api.Infrastructure.Database;
+using ChessAscent.Api.Infrastructure.Engine;
+using ChessAscent.Api.Infrastructure.Games;
+using ChessAscent.Api.Infrastructure.Hints;
+using ChessAscent.Api.Infrastructure.Opponents;
+using ChessAscent.Api.Web.Accounts;
+using ChessAscent.Api.Web.ApiDocument;
+using ChessAscent.Api.Web.AppVersion;
+using ChessAscent.Api.Web.Games;
+using ChessAscent.Api.Web.Health;
+using ChessAscent.Api.Web.Json;
+using ChessAscent.Api.Web.Security;
+
+// LEARN: The project's code sits in four top-level folders, each split
+// into one folder per feature (Games, Accounts, Hints, Opponents and so on).
+// A feature has a folder only in the layers it has code in: Accounts, for
+// one, is all in Web/. The four do the jobs of the packages of a layered
+// Spring application:
+//   - Web/ is the @RestController layer: endpoints, request and response
+//     types and the mapping between them and the code below, with what a
+//     Spring application configures for HTTP alongside (Jackson, the
+//     security filter chain, springdoc's API document).
+//   - Application/ is the place of the @Service layer: what the application
+//     does for a player, and the interfaces it needs from outside the
+//     process, such as an opponent and a source of hints. None of its
+//     classes is registered in the container as a service: its interfaces
+//     are, each with an implementation from Infrastructure/.
+//   - Domain/ is the domain package: the application's concepts and their
+//     rules, with no reference to a web framework, a database or a process,
+//     only to .NET and ChessAscent.Chess.
+//   - Infrastructure/ holds the @Repository classes and every other adapter
+//     to the outside world: the database (EF Core in JPA's place) and the
+//     chess engines, which run as child processes. It implements the
+//     interfaces that Application/ declares.
+// Dependencies point inwards: Web/ and Infrastructure/ use Application/ and
+// Domain/, Application/ uses Domain/, and Web/ and Infrastructure/ do not
+// use each other. For the engines one arrow is turned round from a
+// layered Spring application, where the service package depends on the
+// package that talks to the outside: IOpponent and IHintProvider live in
+// Application/, and Infrastructure/ depends on Application/ to implement
+// them (dependency inversion, or "ports and adapters"). The saved-games
+// store has no such interface: GameStore is a concrete class in
+// Infrastructure/, used directly. This file stands outside the four and
+// wires them together: it calls the service registration, middleware and
+// endpoint methods of Infrastructure/ and Web/, and runs the database
+// migration.
+//
+// Two differences from Java. A namespace is not tied to a directory as a
+// package is; this project names each namespace after its folder
+// (ChessAscent.Api.Web.Games for Web/Games) by convention. And the four
+// folders are one project, so one assembly, not four Maven modules: the
+// compiler accepts a reference in any direction, and `internal` (visible
+// anywhere in the assembly, wider than package-private) spans all of them.
+// The direction is a convention: neither the build nor a test checks it,
+// and several files break it. The game endpoints take GameStore from
+// Infrastructure/ directly, as a controller calling a repository would;
+// the account services wire Identity to the database from Web/; the
+// registration code in Infrastructure/ tags its readiness checks with
+// HealthEndpoints.ReadinessTag from Web/; and IOpponent, IHintProvider and
+// SavedGame in Application/ import Infrastructure/ namespaces so that
+// their doc comments can link to the classes that implement or store them.
 
 // LEARN: This file has no class and no `static void Main`. C# allows one file
 // per application to hold "top-level statements": the compiler wraps them in

@@ -1,7 +1,7 @@
-using ChessAscent.Api.Database;
-using ChessAscent.Api.Engine;
-using ChessAscent.Api.Hints;
-using ChessAscent.Api.Opponents;
+using ChessAscent.Api.Infrastructure.Database;
+using ChessAscent.Api.Infrastructure.Engine;
+using ChessAscent.Api.Infrastructure.Hints;
+using ChessAscent.Api.Infrastructure.Opponents;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
