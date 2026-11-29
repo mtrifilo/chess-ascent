@@ -5,8 +5,8 @@ public static class GameUseCaseServices
     /// <summary>
     /// Registers the games use cases, which the games endpoints take as
     /// handler parameters. What they need from outside is registered by
-    /// Infrastructure/: <see cref="ISavedGames"/>, the computer opponent and
-    /// the chess rules.
+    /// Infrastructure/: <see cref="ISavedGames"/>, the computer opponent, the
+    /// source of hints and the chess rules.
     /// </summary>
     public static IServiceCollection AddGameUseCases(this IServiceCollection services)
     {
@@ -21,13 +21,14 @@ public static class GameUseCaseServices
         // object itself, so a Singleton use case would keep the database
         // context of the first request that created it and share it with every later
         // one, at once; in Development the container refuses to build such a
-        // graph. The opponent, the chess rules and the logger are Singletons,
-        // which a Scoped service may take: it is the other way round that is
-        // refused.
+        // graph. The opponent, the source of hints, the chess rules and the
+        // logger are Singletons, which a Scoped service may take: it is the
+        // other way round that is refused.
         services.AddScoped<CreateGame>();
         services.AddScoped<ReadGame>();
         services.AddScoped<ListGames>();
         services.AddScoped<PlayMove>();
+        services.AddScoped<GiveHint>();
 
         return services;
     }

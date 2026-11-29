@@ -125,4 +125,39 @@ public interface ISavedGames
         IReadOnlyList<PlayedMove> moves,
         GameStatus statusAfter,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Counts a hint in the position before half-move
+    /// <paramref name="halfMoveNumber"/>, unless that position has been
+    /// counted already, provided the game is still in that position. Nothing
+    /// else about the game changes, its update time included.
+    /// </summary>
+    /// <param name="ownerId">The id of the account the game belongs to.</param>
+    /// <param name="gameId">The game.</param>
+    /// <param name="halfMoveNumber">
+    /// The half-move the hint is for: the
+    /// <see cref="SavedGame.NextHalfMoveNumber"/> of the game the caller loaded
+    /// and found the hint in.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Cancels the count, which then changes nothing. A count that has
+    /// happened is always reported as one.
+    /// </param>
+    /// <returns>
+    /// <see cref="HintCounted"/>, also when an earlier call counted the same
+    /// position; <see cref="GameNotFound"/> when no game with
+    /// <paramref name="gameId"/> belongs to <paramref name="ownerId"/>;
+    /// <see cref="GameFinished"/> when the game is over; or
+    /// <see cref="HalfMoveConflict"/> when the game does not have exactly
+    /// <c><paramref name="halfMoveNumber"/> - 1</c> moves. In the last three
+    /// cases nothing is changed.
+    /// </returns>
+    /// <remarks>
+    /// The check of the game and the count are one step that no other count
+    /// or append to the same game can come between, so two counts in the same
+    /// position at once count it once, and a count that finds a move saved
+    /// since the caller loaded the game counts nothing. Nothing is held
+    /// between <see cref="LoadAsync"/> and this call.
+    /// </remarks>
+    Task<HintCountResult> CountHintAsync(string ownerId, Guid gameId, int halfMoveNumber, CancellationToken cancellationToken);
 }

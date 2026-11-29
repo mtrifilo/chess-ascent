@@ -12,8 +12,9 @@ namespace ChessAscent.Api.Tests.Application.Games;
 /// <remarks>
 /// Every call succeeds unless the test says otherwise: a create saves the
 /// game, a load finds <see cref="Stored"/> (nothing when it is unset), a
-/// list returns <see cref="Page"/>, and an append saves the moves. So a test
-/// that a path saves nothing checks <see cref="Events"/>, not the result.
+/// list returns <see cref="Page"/>, an append saves the moves, and a hint is
+/// counted. So a test that a path saves nothing checks <see cref="Events"/>,
+/// not the result.
 /// </remarks>
 /// <param name="events">
 /// Where each call is written down by name, in order. A test that passes the
@@ -25,6 +26,7 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
     public const string Load = "load";
     public const string List = "list";
     public const string Append = "append";
+    public const string CountHint = "count hint";
 
     /// <summary>The update time every append this answers by default saves.</summary>
     public static readonly DateTimeOffset AppendedAt = new(2026, 11, 28, 13, 0, 0, TimeSpan.Zero);
@@ -64,6 +66,12 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
     /// </summary>
     public Func<AppendCall, AppendResult> AppendAnswer { get; set; } =
         _ => new MovesAppended(AppendedAt, GameProgress.Ongoing, Result: null, EndReason: null, HintCount: 2);
+
+    /// <summary>The arguments of every call to <see cref="CountHintAsync"/>, oldest first.</summary>
+    public List<CountHintCall> HintsCounted { get; } = [];
+
+    /// <summary>Gives the answer to each count of a hint. Unless the test sets it, the hint is counted.</summary>
+    public Func<CountHintCall, HintCountResult> CountHintAnswer { get; set; } = _ => new HintCounted();
 
     /// <summary>The arguments of every call to <see cref="ListAsync"/>, oldest first.</summary>
     public List<(string OwnerId, GameProgress Status, GameListCursor? After, int PageSize)> Listed { get; } = [];
@@ -122,6 +130,15 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
         Appended.Add(call);
         return Task.FromResult(AppendAnswer(call));
     }
+
+    public Task<HintCountResult> CountHintAsync(
+        string ownerId, Guid gameId, int halfMoveNumber, CancellationToken cancellationToken)
+    {
+        Events.Add(CountHint);
+        var call = new CountHintCall(ownerId, gameId, halfMoveNumber);
+        HintsCounted.Add(call);
+        return Task.FromResult(CountHintAnswer(call));
+    }
 }
 
 /// <summary>One call to <see cref="FakeSavedGames.CreateAsync"/>.</summary>
@@ -136,6 +153,9 @@ internal sealed record CreateCall(
 /// <summary>One call to <see cref="FakeSavedGames.AppendMovesAsync"/>.</summary>
 internal sealed record AppendCall(
     string OwnerId, Guid GameId, int FirstHalfMoveNumber, IReadOnlyList<PlayedMove> Moves, GameStatus StatusAfter);
+
+/// <summary>One call to <see cref="FakeSavedGames.CountHintAsync"/>.</summary>
+internal sealed record CountHintCall(string OwnerId, Guid GameId, int HalfMoveNumber);
 
 /// <summary>Saved games for the use cases' tests, built through the chess interface.</summary>
 internal static class SavedGames

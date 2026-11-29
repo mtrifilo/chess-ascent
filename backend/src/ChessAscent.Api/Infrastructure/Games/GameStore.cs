@@ -16,9 +16,8 @@ namespace ChessAscent.Api.Infrastructure.Games;
 /// It is the <see cref="ISavedGames"/> the game use cases depend on, whose
 /// documentation states what each of its operations promises: ownership is
 /// part of every call, and the store records what it is given without
-/// checking moves against the rules. The hint and resignation endpoints use
-/// it directly, with <see cref="CountHintAsync"/> and
-/// <see cref="ResignAsync"/>, under the same rules.
+/// checking moves against the rules. The resignation endpoint uses it
+/// directly, with <see cref="ResignAsync"/>, under the same rules.
 /// </para>
 /// <para>
 /// Scoped, like the <see cref="AppDbContext"/> it uses, and like it not safe
@@ -393,33 +392,15 @@ public sealed class GameStore(AppDbContext database, TimeProvider clock) : ISave
         return new MovesAppended(now, progress, result, endReason, hintCount);
     }
 
-    /// <summary>
-    /// Counts a hint in the position before half-move
-    /// <paramref name="halfMoveNumber"/>, unless that position has been
-    /// counted already, provided the game is still in that position. Nothing
-    /// else about the game changes, its update time included.
-    /// </summary>
-    /// <param name="ownerId">The id of the account the game belongs to.</param>
-    /// <param name="gameId">The game.</param>
-    /// <param name="halfMoveNumber">
-    /// The half-move the hint is for: the
-    /// <see cref="SavedGame.NextHalfMoveNumber"/> of the game the caller loaded
-    /// and found the hint in.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancels the count, which then changes nothing. Once the commit has been
-    /// sent it is no longer cancelled, so a count that has happened is always
-    /// reported as one.
-    /// </param>
-    /// <returns>
-    /// <see cref="HintCounted"/>, also when an earlier call counted the same
-    /// position; <see cref="GameNotFound"/> when no game with
-    /// <paramref name="gameId"/> belongs to <paramref name="ownerId"/>;
-    /// <see cref="GameFinished"/> when the game is over; or
-    /// <see cref="HalfMoveConflict"/> when the game does not have exactly
-    /// <c><paramref name="halfMoveNumber"/> - 1</c> moves. In the last three
-    /// cases nothing is changed.
-    /// </returns>
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The check and the count are the one step the interface promises
+    /// because they are one transaction, whose update waits for any other
+    /// transaction's lock on the game's row and, when it counts, holds that
+    /// lock itself until the commit. Once the commit has been sent it is no
+    /// longer cancelled, so a count that has happened is always reported as
+    /// one.
+    /// </remarks>
     public async Task<HintCountResult> CountHintAsync(
         string ownerId, Guid gameId, int halfMoveNumber, CancellationToken cancellationToken)
     {

@@ -180,6 +180,13 @@ internal static partial class GameFaultLog
         return new GameFault();
     }
 
+    /// <summary>Logs a game the hint engine's answer gives no hint in, and returns the fault to answer with.</summary>
+    public static GameFault NoHint(ILogger logger, Guid gameId, string reason)
+    {
+        LogNoHint(logger, gameId, reason);
+        return new GameFault();
+    }
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Saved game {GameId} cannot be rebuilt: {Reason}.")]
     public static partial void LogUnrebuildable(ILogger logger, Guid gameId, string reason);
 

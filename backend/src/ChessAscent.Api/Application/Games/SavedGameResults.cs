@@ -23,7 +23,7 @@ public union AppendResult(MovesAppended, GameNotFound, GameFinished, HalfMoveCon
 public readonly record struct MovesAppended(
     DateTimeOffset UpdatedAt, GameProgress Status, GameResult? Result, GameEndReason? EndReason, int HintCount);
 
-/// <summary>The outcome of <see cref="GameStore.CountHintAsync"/>.</summary>
+/// <summary>The outcome of <see cref="ISavedGames.CountHintAsync"/>.</summary>
 public union HintCountResult(HintCounted, GameNotFound, GameFinished, HalfMoveConflict)
 {
     public override string ToString() => Value?.ToString() ?? "(no case)";
