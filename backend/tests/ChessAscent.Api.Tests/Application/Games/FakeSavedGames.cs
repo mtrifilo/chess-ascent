@@ -7,9 +7,14 @@ namespace ChessAscent.Api.Tests.Application.Games;
 
 /// <summary>
 /// Saved games held in memory, for the use cases' tests: it records every
-/// call it gets, and answers as the test sets it up. Any call the test has
-/// not set up an answer for fails the test.
+/// call it gets in <see cref="Events"/>, and answers as the test sets it up.
 /// </summary>
+/// <remarks>
+/// Every call succeeds unless the test says otherwise: a create saves the
+/// game, a load finds <see cref="Stored"/> (nothing when it is unset), a
+/// list returns <see cref="Page"/>, and an append saves the moves. So a test
+/// that a path saves nothing checks <see cref="Events"/>, not the result.
+/// </remarks>
 /// <param name="events">
 /// Where each call is written down by name, in order. A test that passes the
 /// same list to its fake opponent sees the order of the calls to both.

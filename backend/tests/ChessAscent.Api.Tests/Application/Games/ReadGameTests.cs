@@ -46,6 +46,7 @@ public sealed class ReadGameTests
         var result = await UseCase().RunAsync(FakeSavedGames.OwnerId, SavedGames.GameId, Cancellation);
 
         result.Value.Should().BeOfType<GameFound>().Which.Board.Status.Value.Should().Be(new Ongoing());
+        _savedGames.Events.Should().Equal(FakeSavedGames.Load);
     }
 
     [Fact]
@@ -56,6 +57,8 @@ public sealed class ReadGameTests
         var result = await UseCase().RunAsync("someone-else", SavedGames.GameId, Cancellation);
 
         result.Value.Should().BeOfType<GameNotFound>();
+        _savedGames.Events.Should().Equal(FakeSavedGames.Load);
+        _logger.Entries.Should().BeEmpty();
     }
 
     [Fact]
@@ -64,6 +67,7 @@ public sealed class ReadGameTests
         var result = await UseCase().RunAsync(FakeSavedGames.OwnerId, Guid.NewGuid(), Cancellation);
 
         result.Value.Should().BeOfType<GameNotFound>();
+        _savedGames.Events.Should().Equal(FakeSavedGames.Load);
     }
 
     public static TheoryData<string, string> BrokenGames => new()
@@ -87,6 +91,7 @@ public sealed class ReadGameTests
         var result = await UseCase().RunAsync(FakeSavedGames.OwnerId, SavedGames.GameId, Cancellation);
 
         result.Value.Should().BeOfType<GameFault>();
+        _savedGames.Events.Should().Equal(FakeSavedGames.Load);
         _logger.Entries.Should().Equal((LogLevel.Error, $"Saved game {SavedGames.GameId} cannot be rebuilt: {reason}."));
     }
 

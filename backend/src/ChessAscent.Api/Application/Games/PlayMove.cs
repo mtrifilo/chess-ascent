@@ -87,20 +87,19 @@ internal sealed class PlayMove(ISavedGames savedGames, IChessRules rules, IOppon
     // lock until the save commits. The optimistic way reads without a lock
     // and has the save check that the row has not changed since (@Version,
     // with an OptimisticLockException when it has). Here the request is
-    // optimistic: the game is loaded with no transaction and no lock, the
-    // computer is asked, and only then does AppendMovesAsync take the row
-    // lock, for the few milliseconds of its own transaction, and check that
-    // the game still has the number of moves this request found. The
-    // half-move number plays the part of @Version. A lock held from the load
-    // would keep a database connection and transaction open while the engine
-    // thinks, and make every other move in this game wait for the engine; a
-    // slow or dead engine would hold it until the engine timed out. (Reading
-    // the game would not wait: in PostgreSQL a row lock blocks only writes
-    // and other locking reads, not a plain SELECT.) A move posted again after
-    // the first was saved is refused before the computer is asked, by its
-    // half-move number. Two posts of the same move that overlap both ask the
-    // computer; the second to reach the lock finds the first's moves saved,
-    // and is refused with HalfMoveConflict.
+    // optimistic: the game is loaded with nothing held, the computer is
+    // asked, and only then does AppendMovesAsync check, as one step that no
+    // other append can come between, that the game still has the number of
+    // moves this request found. The half-move number plays the part of
+    // @Version. Holding the game from the load would hold it while the
+    // engine thinks, and make every other move in this game wait for the
+    // engine; a slow or dead engine would hold it until the engine timed
+    // out. A move posted again after the first was saved is refused before
+    // the computer is asked, by its half-move number. Two posts of the same
+    // move that overlap both ask the computer; the second to reach the save
+    // finds the first's moves saved, and is refused with HalfMoveConflict.
+    // How the game store makes its check and save one step, with a row lock
+    // held for its own short transaction, is in GameStore.AppendMovesAsync.
     private async Task<PlayMoveResult> ReplyAndSaveAsync(
         string playerId, SavedGame game, IChessGame board, MovePlayed played, CancellationToken cancellationToken) =>
         // There is no reply to make when the player's move ended the game,
@@ -114,10 +113,10 @@ internal sealed class PlayMove(ISavedGames savedGames, IChessRules rules, IOppon
         };
 
     // Saves the moves, which have been played on the board, with the status
-    // the board is left in, in one transaction, and answers with the game as
-    // saved, built from what this request played rather than read back, so a
-    // move another request saves just after this one does not appear in this
-    // answer. The hint count is the one the save read under its lock, since
+    // the board is left in, all at once or not at all, and answers with the
+    // game as saved, built from what this request played rather than read
+    // back, so a move another request saves just after this one does not
+    // appear in this answer. The hint count is the one the save found, since
     // a hint can be counted in this position while the computer thinks.
     private async Task<PlayMoveResult> SaveAsync(
         string playerId,

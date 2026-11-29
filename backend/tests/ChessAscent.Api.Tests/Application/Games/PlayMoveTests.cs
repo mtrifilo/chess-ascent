@@ -155,6 +155,7 @@ public sealed class PlayMoveTests
         var result = await UseCase(computer).RunAsync(FakeSavedGames.OwnerId, game.Id, "e7e5", 1, Cancellation);
 
         result.Value.Should().BeOfType<HalfMoveConflict>();
+        _events.Should().Equal(FakeSavedGames.Load);
         _logger.Entries.Should().BeEmpty();
     }
 

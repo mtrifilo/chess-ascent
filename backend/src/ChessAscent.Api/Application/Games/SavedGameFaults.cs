@@ -102,13 +102,16 @@ internal sealed class UnrebuildableGameException(Guid gameId, string reason)
 }
 
 /// <summary>
-/// A computer game that cannot be played on, because what is saved, or what
-/// the opponent answered about it, is wrong. It is a fault on the server, not
-/// something the player did.
+/// A computer game saved in a state the computer cannot play on. It is a
+/// fault on the server, not something the player did.
 /// </summary>
 /// <remarks>
-/// The games endpoints' filter turns it into a 500, as it does
-/// <see cref="UnrebuildableGameException"/>.
+/// An endpoint that answers such a game by throwing throws it (see
+/// <see cref="ComputerMoves.UnplayableReason"/>), and the games endpoints'
+/// filter turns it into a 500, as it does
+/// <see cref="UnrebuildableGameException"/>. The use cases answer the same
+/// game, and a faulty answer from the opponent, with <see cref="GameFault"/>
+/// instead.
 /// </remarks>
 /// <param name="gameId">The game.</param>
 /// <param name="reason">What is wrong, without any text the game or the opponent holds.</param>

@@ -30,11 +30,14 @@ public static class GameServices
         // implementation. Spring would find the one bean whose class
         // implements the interface by scanning; here the pairing is written
         // out. It is a factory rather than AddScoped<ISavedGames, GameStore>(),
-        // which would make a second GameStore in each request: asking the
-        // request's scope for the GameStore registered above means that
-        // whoever asks for ISavedGames and whoever asks for GameStore in one
-        // request share one instance, as Spring's single bean behind two
-        // types would be.
+        // which would be a second registration with instances of its own: a
+        // request that asked for both ISavedGames and GameStore would get
+        // two stores. Asking the request's scope for the GameStore registered
+        // above keeps one store per request whichever type is asked for, as
+        // Spring's single bean behind two types would be. GameStore holds
+        // nothing but the request's context and clock, so two would behave
+        // the same today; the factory keeps that true whatever it holds
+        // later.
         services.AddScoped<ISavedGames>(provider => provider.GetRequiredService<GameStore>());
 
         return services;

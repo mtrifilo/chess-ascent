@@ -9,17 +9,19 @@ namespace ChessAscent.Api.Application.Games;
 /// computer's first move already played when the player has Black.
 /// </summary>
 // LEARN: A use case: one class for one thing a player can do, with one
-// public method, as a Spring @Service with a single method would be. Two
-// differences in how it answers. It takes and returns plain values and
-// knows nothing of HTTP, so the status codes live in the endpoint that
-// calls it (see GameEndpoints). And it reports each outcome the caller must
-// deal with as a case of a union (CreateGameResult), where a Spring service
-// would usually return the game and throw for the rest, leaving a
-// @ControllerAdvice to turn each exception into a status. The endpoint
-// switches over the result, and the compiler refuses that switch until it
-// has an arm for every case, so a case added here cannot reach the client
-// unmapped, as a new exception can. Exceptions are left for bugs and for
-// cancellation.
+// public method, as a Spring @Service with a single method would be. Like a
+// service it takes and returns plain values and knows nothing of HTTP; the
+// status codes live in the endpoint that calls it (see GameEndpoints). The
+// difference is in how it reports what happened. Each outcome the caller
+// must answer differently is a case of a union (CreateGameResult), where a
+// Spring service would usually return the game and throw for the rest,
+// leaving a @ControllerAdvice to turn each exception into a status. The
+// endpoint switches over the result, and the compiler refuses that switch
+// until it has an arm for every case, so a case added here cannot reach the
+// client unmapped, as a new exception can. What still throws is what no
+// caller answers case by case: a bug, cancellation, and a failure of the
+// outside world such as a database that cannot be reached, which the
+// exception handler answers with a 500.
 internal sealed class CreateGame(
     ISavedGames savedGames, IChessRules rules, IOpponent computer, ILogger<CreateGame> logger)
 {
