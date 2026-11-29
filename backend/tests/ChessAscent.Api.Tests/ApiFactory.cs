@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 namespace ChessAscent.Api.Tests;
 
@@ -79,19 +78,20 @@ public sealed class ApiFactory(PostgresFixture postgres) : WebApplicationFactory
     }
 
     // base.CreateHost builds the host, which runs Program.cs on a thread of
-    // its own, and then waits for that thread to start it. When start-up
-    // fails, that thread disposes the host as it leaves Program.cs, and if
-    // it does so before the wait has begun, the wait fails with an
+    // its own, and then waits for that thread to start it; the wait reads the
+    // host's services. When the host fails to start, app.RunAsync() in
+    // Program.cs disposes it in a finally block, and if that happens before
+    // the wait reads the services, the wait fails with an
     // ObjectDisposedException in place of the start-up error. The host logs
-    // the error before it disposes itself, so it is thrown from here instead,
-    // as the wait would have thrown it. Without a logged error, the
-    // ObjectDisposedException goes through as it is.
+    // the error before RunAsync disposes it (StartUpFailureLog keeps it), so
+    // it is thrown from here instead, as the wait would have thrown it.
+    // Without a logged error, the ObjectDisposedException goes through as it
+    // is. A failure earlier in Program.cs, such as the migration, never
+    // disposes the host, so it never comes this way.
     protected override IHost CreateHost(IHostBuilder builder)
     {
         var startUpFailure = new StartUpFailureLog();
-        builder.ConfigureLogging(logging => logging
-            .AddProvider(startUpFailure)
-            .AddFilter<StartUpFailureLog>(category: null, LogLevel.Error));
+        builder.ConfigureLogging(startUpFailure.AddTo);
 
         // LEARN: ExceptionDispatchInfo.Throw rethrows an exception that was
         // thrown somewhere else, here on another thread, and keeps its stack
@@ -99,6 +99,8 @@ public sealed class ApiFactory(PostgresFixture postgres) : WebApplicationFactory
         // start the trace again from this line, so the error would seem to
         // come from here. Java keeps the trace a Throwable recorded when it
         // was created however it is rethrown, so it has no need of this.
+        // The `throw;` after it never runs: Throw never returns, but the
+        // compiler's check that every path ends does not know that.
         lock (StartUpLock)
         {
             try
@@ -110,37 +112,6 @@ public sealed class ApiFactory(PostgresFixture postgres) : WebApplicationFactory
                 ExceptionDispatchInfo.Throw(failure);
                 throw;
             }
-        }
-    }
-
-    /// <summary>Keeps the exception the host logs when it fails to start.</summary>
-    private sealed class StartUpFailureLog : ILoggerProvider, ILogger
-    {
-        // The name of the event the host logs its start-up failure under.
-        private const string StartUpFaulted = "HostedServiceStartupFaulted";
-
-        private volatile Exception? _exception;
-
-        public Exception? Exception => _exception;
-
-        public ILogger CreateLogger(string categoryName) => this;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            if (eventId.Name == StartUpFaulted && exception is not null)
-            {
-                _exception = exception;
-            }
-        }
-
-        public void Dispose()
-        {
         }
     }
 }
