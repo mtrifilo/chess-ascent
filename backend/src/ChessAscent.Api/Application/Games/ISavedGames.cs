@@ -26,9 +26,9 @@ namespace ChessAscent.Api.Application.Games;
 /// </remarks>
 // LEARN: Dependency inversion as C# writes it. This interface belongs to
 // Application/, the code that uses it, and is written in its terms; the
-// class that implements it, the game store in Infrastructure/, depends on
+// class that implements it, in Infrastructure/Games, depends on
 // Application/ to do so, and is chosen in one line of the registration code
-// at start-up (see GameServices). A Spring @Service that depends on a
+// there, which runs at start-up. A Spring @Service that depends on a
 // repository interface is the same idea, but there the interface usually
 // sits beside its implementation in the repository package, or is a Spring
 // Data interface whose implementation Spring generates and finds by

@@ -100,8 +100,9 @@ internal sealed class PlayMove(ISavedGames savedGames, IChessRules rules, IOppon
     // saved: once the first's moves are saved, the second, when it reaches
     // the save, is refused with HalfMoveConflict, or with GameFinished if the
     // game is over by then (both are a 409).
-    // How the game store makes its check and save one step, with a row lock
-    // held for its own short transaction, is in GameStore.AppendMovesAsync.
+    // How the saved games make their check and save one step, with a row
+    // lock held for a short transaction of their own, is in the
+    // implementation of AppendMovesAsync in Infrastructure/Games.
     private async Task<PlayMoveResult> ReplyAndSaveAsync(
         string playerId, SavedGame game, IChessGame board, MovePlayed played, CancellationToken cancellationToken) =>
         // There is no reply to make when the player's move ended the game,

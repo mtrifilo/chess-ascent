@@ -11,10 +11,10 @@ public static class GameUseCaseServices
     public static IServiceCollection AddGameUseCases(this IServiceCollection services)
     {
         // LEARN: A service's lifetime follows its dependencies. Each use case
-        // takes an ISavedGames, which is Scoped because the game store behind
-        // it uses the request's database context (see EngineServices for the
+        // takes an ISavedGames, which is Scoped because the implementation
+        // behind it uses the request's database context (Program.cs names the
         // three lifetimes). So the use cases are Scoped too: one instance per
-        // request, given that request's store. A Spring @Service is a
+        // request, given that request's saved games. A Spring @Service is a
         // singleton, and can hold a repository all the same, because what
         // Spring injects for an EntityManager is a shared proxy that finds the
         // current transaction's EntityManager on each call. .NET injects the

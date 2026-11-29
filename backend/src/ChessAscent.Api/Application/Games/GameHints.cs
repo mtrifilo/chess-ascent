@@ -21,7 +21,7 @@ internal static class GameHints
     // Each case of HintReply is mapped by hand, here and nowhere else, so the
     // union never reaches a response. The reason text of HintFailed is
     // dropped here and never sent: the provider logs a timeout or a broken
-    // reply where it happens (see LegalMoveSearch).
+    // reply where it happens, in Infrastructure/.
     public static async Task<HintLookup> FindHintAsync(
         this IHintProvider hints, IChessGame board, CancellationToken cancellationToken)
     {

@@ -1,4 +1,5 @@
 using ChessAscent.Api.Application.Games;
+using ChessAscent.Api.Application.Hosting;
 using ChessAscent.Api.Infrastructure.Accounts;
 using ChessAscent.Api.Infrastructure.Database;
 using ChessAscent.Api.Infrastructure.Engine;
@@ -139,7 +140,7 @@ var app = builder.Build();
 // brought up to date before the API accepts a request, and if the database
 // cannot be reached the exception ends the process here. The build-time
 // OpenAPI generator also runs this file, and must not need a database.
-if (!ApiDocumentServices.IsBuildTimeGeneration)
+if (!HostingMode.IsBuildTimeGeneration)
 {
     await app.ApplyPendingMigrationsAsync();
 }
