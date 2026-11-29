@@ -57,7 +57,7 @@ Run as separate programs in containers. Not linked into Chess Ascent's own code.
 
 ## Toolchains and continuous integration
 
-The tools that build, run and check Chess Ascent: the runtimes and container tools it needs (README.md, "Before you start"; git, make and the C++ compiler it also asks for come from the operating system's vendor, Apple's Command Line Tools on macOS or the distribution's packages on Linux, and are not listed), and what the workflow in `.github/workflows/ci.yml` runs or downloads. None of them is committed or distributed with Chess Ascent. The workflow pins each action to a commit, with its release in a comment beside it, and Gitleaks by version and SHA-256.
+The tools that build, run and check Chess Ascent: the runtimes and container tools it needs (README.md, "Before you start"; git, make and the C++ compiler it also asks for are usually the operating system's own, Apple's Command Line Tools on macOS or the distribution's packages on Linux, and are not listed), and what the workflow in `.github/workflows/ci.yml` runs or downloads. None of them is committed or distributed with Chess Ascent. The workflow pins each action to a commit, with its release in a comment beside it, and Gitleaks by version and SHA-256.
 
 | Component | Version pinned in | Source | Licence | How it is used |
 |---|---|---|---|---|
