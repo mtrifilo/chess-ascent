@@ -1,8 +1,9 @@
 namespace ChessAscent.Api.Domain.Games;
 
 // The member names of these enumerations, and of ChessAscent.Chess.Side, are
-// what the Games table stores (see GameConfiguration), and in camel case
-// what the API writes (see GameContracts). Adding a member or reordering
+// what the Games table stores (see its configuration in
+// Infrastructure/Games), and in camel case what the API writes (see the
+// contracts in Web/Games). Adding a member or reordering
 // them is safe for the table; renaming one leaves the rows that hold the old
 // name unreadable until a migration rewrites them, and changes the API.
 

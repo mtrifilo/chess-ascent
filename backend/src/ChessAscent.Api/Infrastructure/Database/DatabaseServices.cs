@@ -1,4 +1,4 @@
-using ChessAscent.Api.Web.Health;
+using ChessAscent.Api.Application.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChessAscent.Api.Infrastructure.Database;
@@ -55,7 +55,7 @@ public static class DatabaseServices
         services.AddHealthChecks()
             .AddCheck<DatabaseReadinessCheck>(
                 HealthCheckName,
-                tags: [HealthEndpoints.ReadinessTag],
+                tags: [ReadinessChecks.Tag],
                 timeout: ReadinessCheckTimeout);
 
         return services;

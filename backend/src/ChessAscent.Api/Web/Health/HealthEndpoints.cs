@@ -1,3 +1,4 @@
+using ChessAscent.Api.Application.Hosting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 namespace ChessAscent.Api.Web.Health;
@@ -10,10 +11,12 @@ namespace ChessAscent.Api.Web.Health;
 public static class HealthEndpoints
 {
     /// <summary>
-    /// The tag a health check registers with to be part of readiness, for
-    /// example <c>AddHealthChecks().AddCheck(..., tags: [ReadinessTag])</c>.
+    /// The tag of the checks the readiness endpoint runs:
+    /// <see cref="ReadinessChecks.Tag"/>, which the checks register with.
+    /// A new check registers with <see cref="ReadinessChecks.Tag"/>, which
+    /// both Web/ and Infrastructure/ may use.
     /// </summary>
-    public const string ReadinessTag = "ready";
+    public const string ReadinessTag = ReadinessChecks.Tag;
 
     private const string GroupPrefix = "/health";
     private const string ReadinessRoute = "/ready";

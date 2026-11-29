@@ -26,9 +26,9 @@ namespace ChessAscent.Api.Application.Games;
 /// </remarks>
 // LEARN: Dependency inversion as C# writes it. This interface belongs to
 // Application/, the code that uses it, and is written in its terms; the
-// class that implements it, the game store in Infrastructure/, depends on
+// class that implements it, in Infrastructure/Games, depends on
 // Application/ to do so, and is chosen in one line of the registration code
-// at start-up (see GameServices). A Spring @Service that depends on a
+// there, which runs at start-up. A Spring @Service that depends on a
 // repository interface is the same idea, but there the interface usually
 // sits beside its implementation in the repository package, or is a Spring
 // Data interface whose implementation Spring generates and finds by
@@ -125,4 +125,69 @@ public interface ISavedGames
         IReadOnlyList<PlayedMove> moves,
         GameStatus statusAfter,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Counts a hint in the position before half-move
+    /// <paramref name="halfMoveNumber"/>, unless that position has been
+    /// counted already, provided the game is still in that position. Nothing
+    /// else about the game changes, its update time included.
+    /// </summary>
+    /// <param name="ownerId">The id of the account the game belongs to.</param>
+    /// <param name="gameId">The game.</param>
+    /// <param name="halfMoveNumber">
+    /// The half-move the hint is for: the
+    /// <see cref="SavedGame.NextHalfMoveNumber"/> of the game the caller loaded
+    /// and found the hint in.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Cancels the count, which then changes nothing. A count that has
+    /// happened is always reported as one.
+    /// </param>
+    /// <returns>
+    /// <see cref="HintCounted"/>, also when an earlier call counted the same
+    /// position; <see cref="GameNotFound"/> when no game with
+    /// <paramref name="gameId"/> belongs to <paramref name="ownerId"/>;
+    /// <see cref="GameFinished"/> when the game is over; or
+    /// <see cref="HalfMoveConflict"/> when the game does not have exactly
+    /// <c><paramref name="halfMoveNumber"/> - 1</c> moves. In the last three
+    /// cases nothing is changed.
+    /// </returns>
+    /// <remarks>
+    /// The check of the game and the count are one step that no other count
+    /// or append to the same game can come between, so two counts in the same
+    /// position at once count it once, and a count that finds a move saved
+    /// since the caller loaded the game counts nothing. Nothing is held
+    /// between <see cref="LoadAsync"/> and this call.
+    /// </remarks>
+    Task<HintCountResult> CountHintAsync(string ownerId, Guid gameId, int halfMoveNumber, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ends a game that is still being played as a loss for the player's
+    /// side, by resignation. Nothing else about the game changes: its moves
+    /// and its hint count stay as they are.
+    /// </summary>
+    /// <param name="ownerId">The id of the account the game belongs to.</param>
+    /// <param name="gameId">The game.</param>
+    /// <param name="cancellationToken">
+    /// Cancels the resignation, which then changes nothing. A resignation
+    /// that has happened is always reported as one.
+    /// </param>
+    /// <returns>
+    /// <see cref="GameResigned"/> with the game as the resignation left it;
+    /// <see cref="GameNotFound"/> when no game with <paramref name="gameId"/>
+    /// belongs to <paramref name="ownerId"/>; or <see cref="GameFinished"/>
+    /// when the game is already over. In the last two cases nothing is
+    /// changed.
+    /// </returns>
+    /// <remarks>
+    /// A resignation and an append to the same game run one after the other,
+    /// and whichever comes second finds what the first saved: an append after
+    /// a resignation finds the game over and saves nothing; a resignation
+    /// after an append ends the game with that append's moves in it, unless
+    /// they ended it first. The game is finished once, by one of them, and
+    /// never reopened. The game returned is read in the same step as the
+    /// resignation, so no move saved after it appears in it. Nothing is held
+    /// between <see cref="LoadAsync"/> and this call.
+    /// </remarks>
+    Task<ResignResult> ResignAsync(string ownerId, Guid gameId, CancellationToken cancellationToken);
 }

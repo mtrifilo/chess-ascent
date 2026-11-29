@@ -11,7 +11,7 @@ namespace ChessAscent.Api.Application.Games;
 // LEARN: A use case: one class for one thing a player can do, with one
 // public method, as a Spring @Service with a single method would be. Like a
 // service it takes and returns plain values and knows nothing of HTTP; the
-// status codes live in the endpoint that calls it (see GameEndpoints). The
+// status codes live in the endpoint that calls it, in Web/Games. The
 // difference is in how it reports what happened. Each outcome the caller
 // must answer differently is a case of a union (CreateGameResult), where a
 // Spring service would usually return the game and throw for the rest,

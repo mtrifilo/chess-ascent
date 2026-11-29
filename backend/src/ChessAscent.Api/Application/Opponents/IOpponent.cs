@@ -1,5 +1,4 @@
 using ChessAscent.Api.Domain.Opponents;
-using ChessAscent.Api.Infrastructure.Opponents;
 
 namespace ChessAscent.Api.Application.Opponents;
 
@@ -7,18 +6,17 @@ namespace ChessAscent.Api.Application.Opponents;
 /// <remarks>
 /// <para>
 /// The interface says nothing about how the opponent runs. The computer
-/// opponent is a neural network in a separate program (<see cref="MaiaOpponent"/>);
-/// the same model is expected to run inside this process later, behind the
-/// same interface. In the Development environment, configuration can put
-/// <see cref="FirstLegalMoveOpponent"/>, which needs no engine, in its place
-/// (see <see cref="OpponentServices"/>).
+/// opponent is a neural network in a separate program, Maia; the same model
+/// is expected to run inside this process later, behind the same interface.
+/// In the Development environment, configuration can put a stand-in that
+/// needs no engine in its place. Both are in Infrastructure/Opponents, with
+/// the registration that chooses between them.
 /// </para>
 /// <para>
 /// The move it returns is legal in the position, checked by the chess rules.
 /// The interface does not promise the same reply to the same game: Maia's
-/// can differ each time, as a human opponent's would, while
-/// <see cref="FirstLegalMoveOpponent"/>'s is always the same, which is what
-/// the end-to-end test needs.
+/// can differ each time, as a human opponent's would, while the stand-in's
+/// is always the same, which is what the end-to-end test needs.
 /// </para>
 /// <para>
 /// Implementations may be called from several requests at once.

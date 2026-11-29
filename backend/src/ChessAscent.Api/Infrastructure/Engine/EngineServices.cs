@@ -1,5 +1,4 @@
-using ChessAscent.Api.Web.ApiDocument;
-using ChessAscent.Api.Web.Health;
+using ChessAscent.Api.Application.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace ChessAscent.Api.Infrastructure.Engine;
@@ -56,15 +55,15 @@ public static class EngineServices
         services.AddSingleton<EnginePool>();
 
         // The build-time OpenAPI generator runs Program.cs without a real
-        // server (see ApiDocumentServices), and must start no engines.
-        if (!ApiDocumentServices.IsBuildTimeGeneration)
+        // server (see HostingMode), and must start no engines.
+        if (!HostingMode.IsBuildTimeGeneration)
         {
             services.AddHostedService<EnginePoolService>();
         }
 
         services.AddSingleton<EnginePoolReadinessCheck>();
         services.AddHealthChecks()
-            .AddCheck<EnginePoolReadinessCheck>(HealthCheckName, tags: [HealthEndpoints.ReadinessTag]);
+            .AddCheck<EnginePoolReadinessCheck>(HealthCheckName, tags: [ReadinessChecks.Tag]);
 
         return services;
     }

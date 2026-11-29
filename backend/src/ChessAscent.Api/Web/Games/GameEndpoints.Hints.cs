@@ -1,9 +1,5 @@
 using System.Security.Claims;
 using ChessAscent.Api.Application.Games;
-using ChessAscent.Api.Application.Hints;
-using ChessAscent.Api.Domain.Games;
-using ChessAscent.Api.Infrastructure.Games;
-using ChessAscent.Chess;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 
@@ -37,7 +33,7 @@ namespace ChessAscent.Api.Web.Games;
 /// </para>
 /// <para>
 /// A hint is never played, and is never stored. The game counts the
-/// positions in which it gave one (see <see cref="GameStore.CountHintAsync"/>),
+/// positions in which it gave one (see <see cref="ISavedGames.CountHintAsync"/>),
 /// so asking again in the same position, after a reload or a double click,
 /// gets the same answer and is not counted again. Only a 200 counts.
 /// </para>
@@ -74,64 +70,26 @@ public static partial class GameEndpoints
         HintRequest request,
         ClaimsPrincipal principal,
         UserManager<IdentityUser> users,
-        GameStore store,
-        IChessRules rules,
-        IHintProvider hints,
+        GiveHint giveHint,
         CancellationToken cancellationToken)
     {
         var playerId = PlayerId(principal, users);
-        var game = await store.LoadAsync(playerId, id, cancellationToken);
-        if (game is null)
-        {
-            return NotFoundProblem();
-        }
 
-        if (game.Opponent.Kind is not OpponentKind.Computer)
-        {
-            return TypedResults.Problem(HintWithoutComputerDetail, statusCode: StatusCodes.Status422UnprocessableEntity);
-        }
+        // Validation has refused a missing number.
+        var halfMoveNumber = request.HalfMoveNumber!.Value;
 
-        // The saved status decides, as it does for a move.
-        if (game.Status == GameProgress.Finished)
+        return (await giveHint.RunAsync(playerId, id, halfMoveNumber, cancellationToken)) switch
         {
-            return HintFinishedProblem();
-        }
-
-        // Checked before the engine is asked, so a tab showing an older
-        // position is never handed squares for the current one. Validation
-        // has refused a missing number.
-        if (request.HalfMoveNumber!.Value != game.NextHalfMoveNumber)
-        {
-            return HintConflictProblem();
-        }
-
-        // Only a position the chess rules have rebuilt goes to the engine,
-        // and only the moves they recorded. A game saved with the computer to
-        // move, or from another starting position, is broken, as it is for a
-        // move; the hint engine, like the opponent, plays only from the
-        // standard starting position.
-        var board = game.RebuildBoard(rules);
-        RefuseUnplayableComputerGame(game, board, rules);
-
-        return await hints.FindHintAsync(board, cancellationToken) switch
-        {
-            LegalMove hinted => await CountAndAnswerAsync(store, playerId, game, hinted, cancellationToken),
-            HintUnavailable => HintUnavailableProblem(),
-            HintFault fault => throw new HintFaultException(game.Id, fault.Reason),
-        };
-    }
-
-    // Counts the hint, and answers with it only if the game is still in the
-    // position it was found for.
-    private static async Task<Results<Ok<HintResponse>, ProblemHttpResult>> CountAndAnswerAsync(
-        GameStore store, string playerId, SavedGame game, LegalMove hinted, CancellationToken cancellationToken) =>
-        await store.CountHintAsync(playerId, game.Id, game.NextHalfMoveNumber, cancellationToken) switch
-        {
-            HintCounted => TypedResults.Ok(new HintResponse(hinted.From.ToString(), hinted.To.ToString())),
+            HintGiven given => TypedResults.Ok(new HintResponse(given.Move.From.ToString(), given.Move.To.ToString())),
             GameNotFound => NotFoundProblem(),
+            HintWithoutComputer => TypedResults.Problem(
+                HintWithoutComputerDetail, statusCode: StatusCodes.Status422UnprocessableEntity),
             GameFinished => HintFinishedProblem(),
             HalfMoveConflict => HintConflictProblem(),
+            HintUnavailable => HintUnavailableProblem(),
+            GameFault => ServerFaultProblem(),
         };
+    }
 
     private static ProblemHttpResult HintFinishedProblem() =>
         TypedResults.Problem(HintGameFinishedDetail, statusCode: StatusCodes.Status409Conflict);

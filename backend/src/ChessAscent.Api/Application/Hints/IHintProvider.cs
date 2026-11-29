@@ -1,13 +1,12 @@
-using ChessAscent.Api.Infrastructure.Hints;
-
 namespace ChessAscent.Api.Application.Hints;
 
 /// <summary>The source of hints: given a game, it finds the best move for the side to move.</summary>
 /// <remarks>
 /// <para>
 /// The interface says nothing about how the move is found. Today a chess
-/// engine in a separate program finds it (<see cref="FairyStockfishHintProvider"/>);
-/// another engine could take its place behind the same interface.
+/// engine in a separate program, Fairy-Stockfish, finds it (see
+/// Infrastructure/Hints); another engine could take its place behind the
+/// same interface.
 /// </para>
 /// <para>
 /// The move it returns is legal in the position, checked by the chess rules.
