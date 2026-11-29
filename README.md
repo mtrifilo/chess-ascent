@@ -71,7 +71,7 @@ scripts/setup-fairy-stockfish.sh
 - downloads the weights of Maia-3's 5M model at a pinned revision into a Hugging Face cache of its own (`huggingface/`), and checks their SHA-256;
 - checks that the engine answers a UCI handshake with the network taken away from it: on macOS with `sandbox-exec`, on Linux in a network namespace. Where Linux allows no namespace (inside most containers, for one), it warns, and points Hugging Face and every proxy setting at a closed local port instead, so that a download attempt would still fail the check.
 
-On an Apple Silicon Mac with a fast connection it took 30 to 40 seconds and left 830 MB (810 MB of it the environment, 20 MB the weights). Running it again keeps what is there and takes a few seconds. Delete `engines/maia/` to uninstall.
+On an Apple Silicon Mac with a fast connection it took about 30 seconds, downloaded about 190 MB, and left 830 MB (810 MB of it the environment, 20 MB the weights). Running it again keeps what is there and takes a few seconds. Delete `engines/maia/` to uninstall.
 
 ### Fairy-Stockfish, the hint engine
 
@@ -81,7 +81,7 @@ The project publishes no macOS program, so `scripts/setup-fairy-stockfish.sh` bu
 - builds it for this machine with the project's own Makefile (Apple Silicon, x86-64 or 64-bit ARM). Newer versions of clang, Apple's among them, reject one flag that the Makefile adds for clang, `-fexperimental-new-pass-manager`; where the compiler rejects it, the script removes that one line of the Makefile. The engine's code is not changed;
 - checks that the new program answers a UCI handshake, started as the API starts it, and only then puts it in place as `fairy-stockfish`; a program that fails the check is removed, and the one already there kept.
 
-On an Apple Silicon Mac it took about 9 seconds and left 6 MB (the program is under 1 MB). Running it again keeps the source, builds again, and needs no network. Delete `engines/fairy_stockfish/` to uninstall.
+On an Apple Silicon Mac it took about 8 seconds and left 6 MB (the program is under 1 MB). Running it again keeps the source, builds again, and needs no network. Delete `engines/fairy_stockfish/` to uninstall.
 
 ### How the API runs them
 
@@ -211,7 +211,7 @@ bun run playwright install chromium
 bun run e2e
 ```
 
-The first line is needed once: it downloads Playwright's build of Chromium from Playwright's servers into a per-user cache. In the test the computer is a stand-in that plays the first legal move, so no engine is needed, and the hint's answer is given by the test. A failure leaves a trace and a screenshot in `frontend/test-results/`.
+The first line is needed once: it downloads Playwright's build of Chromium, about 300 MB, from Playwright's servers into a per-user cache. In the test the computer is a stand-in that plays the first legal move, so no engine is needed, and the hint's answer is given by the test. A failure leaves a trace and a screenshot in `frontend/test-results/`.
 
 ## Change the code
 
@@ -224,14 +224,17 @@ bun run api:types
 
 It rewrites `backend/openapi/ChessAscent.Api.json` (the OpenAPI 3.1 document) and `frontend/types/api.d.ts`; commit both. On an unchanged checkout it changes nothing.
 
-Database migrations use the `dotnet-ef` tool, pinned in `backend/dotnet-tools.json`. Install it once per clone, then add a migration after changing the model, and check that none is missing:
+Database migrations use the `dotnet-ef` tool, pinned in `backend/dotnet-tools.json`. Install it once per clone, then add a migration after changing the model, format what it wrote, and check that none is missing:
 
 ```sh
 cd backend
 dotnet tool restore
 dotnet ef migrations add <Name> --project src/ChessAscent.Api --output-dir Infrastructure/Database/Migrations
+dotnet format
 dotnet ef migrations has-pending-model-changes --project src/ChessAscent.Api
 ```
+
+`dotnet ef` writes its files with a byte-order mark, which the repository's style (`.editorconfig`) does not allow, so `dotnet format --verify-no-changes` fails until `dotnet format` has removed it.
 
 `CLAUDE.md` holds the project's conventions and every command in more detail.
 
