@@ -1,4 +1,5 @@
 using ChessAscent.Api.Application.Games;
+using ChessAscent.Api.Infrastructure.Accounts;
 using ChessAscent.Api.Infrastructure.Database;
 using ChessAscent.Api.Infrastructure.Engine;
 using ChessAscent.Api.Infrastructure.Games;
@@ -105,7 +106,8 @@ builder.Configuration.AddFairyStockfishInstallation(builder.Environment.ContentR
 // below. AddValidation checks request bodies against their validation
 // attributes (see AccountContracts). AddJsonConventions sets how bodies are
 // read and written. AddAccounts registers ASP.NET Core Identity, the session
-// cookie and authorization. AddGames registers the store that saves and
+// cookie and authorization, and AddAccountStore where Identity keeps the
+// accounts. AddGames registers the store that saves and
 // loads games, and the chess rules. AddGameUseCases registers the use cases
 // the game endpoints call, which use the store, the chess rules and the
 // opponent. AddOpponent registers the computer
@@ -120,6 +122,7 @@ builder.Services.AddDatabase();
 builder.Services.AddEnginePool();
 builder.Services.AddApiDocument();
 builder.Services.AddAccounts();
+builder.Services.AddAccountStore();
 builder.Services.AddGames();
 builder.Services.AddGameUseCases();
 builder.Services.AddOpponent(builder.Configuration, builder.Environment);

@@ -1,4 +1,3 @@
-using ChessAscent.Api.Infrastructure.Database;
 using Microsoft.AspNetCore.Identity;
 
 namespace ChessAscent.Api.Web.Accounts;
@@ -6,9 +5,10 @@ namespace ChessAscent.Api.Web.Accounts;
 public static class AccountServices
 {
     /// <summary>
-    /// Registers ASP.NET Core Identity for email-and-password accounts stored
-    /// in <see cref="AppDbContext"/>, the session cookie that keeps a player
-    /// signed in, and authorization.
+    /// Registers ASP.NET Core Identity for email-and-password accounts, the
+    /// session cookie that keeps a player signed in, and authorization. Where
+    /// the accounts are stored is registered with the database code
+    /// (AddAccountStore, which Program.cs calls).
     /// </summary>
     public static IServiceCollection AddAccounts(this IServiceCollection services)
     {
@@ -22,7 +22,7 @@ public static class AccountServices
         //   - UserManager<TUser> creates accounts, validates passwords and
         //     emails, hashes passwords (PBKDF2 with HMAC-SHA512) and finds
         //     users. It talks to storage only through an IUserStore, which
-        //     AddEntityFrameworkStores implements on AppDbContext.
+        //     the database code registers on the API's EF Core context.
         //   - SignInManager<TUser> checks a password against the stored hash,
         //     applies the lockout rules, and on success issues the
         //     authentication cookie described below.
@@ -70,7 +70,6 @@ public static class AccountServices
                 options.SignIn.RequireConfirmedEmail = false;
                 options.SignIn.RequireConfirmedAccount = false;
             })
-            .AddEntityFrameworkStores<AppDbContext>()
             .AddSignInManager();
 
         // LEARN: An authentication scheme is a name paired with a handler

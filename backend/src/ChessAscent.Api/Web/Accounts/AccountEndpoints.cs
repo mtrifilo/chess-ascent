@@ -1,8 +1,6 @@
 using System.Security.Claims;
-using ChessAscent.Api.Infrastructure.Database;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 
 namespace ChessAscent.Api.Web.Accounts;
 
@@ -22,10 +20,6 @@ public static class AccountEndpoints
 
     /// <summary>The detail of the one error every refused sign-in gets.</summary>
     public const string SignInFailedDetail = "Email or password is incorrect.";
-
-    // The unique index Identity's model puts on the normalized user name,
-    // which here is the normalized email.
-    private const string UniqueUserNameIndex = "UserNameIndex";
 
     public static IEndpointRouteBuilder MapAccountEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -71,28 +65,12 @@ public static class AccountEndpoints
         var user = new IdentityUser { UserName = request.Email, Email = request.Email };
 
         // CreateAsync validates the password and then the email, and stores
-        // only Identity's hash of the password.
-        IdentityResult created;
-        try
-        {
-            created = await userManager.CreateAsync(user, request.Password);
-        }
-        catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception, UniqueUserNameIndex))
-        {
-            // LEARN: `catch ... when (condition)` is an exception filter: the
-            // block runs only if the condition holds, and otherwise the
-            // exception carries on up the stack as if this catch were not
-            // there, with its stack trace untouched. Java has no counterpart;
-            // there you would catch, test and rethrow.
-            //
-            // Two registrations for one email that arrive together can both
-            // pass Identity's check for an existing account before either
-            // saves, and then the index refuses the second insert. That is
-            // the same duplicate as one Identity catches, so it gets the same
-            // answer.
-            return DuplicateEmail();
-        }
-
+        // only Identity's hash of the password. An email that already has an
+        // account is refused as a duplicate, also when another registration
+        // for it saved its account a moment before this one: the database's
+        // unique index on the user name catches that, and the account store
+        // reports it as Identity's own duplicate.
+        var created = await userManager.CreateAsync(user, request.Password);
         if (!created.Succeeded)
         {
             return RegistrationErrors.IsDuplicateEmail(created)
