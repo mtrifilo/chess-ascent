@@ -26,8 +26,8 @@ internal readonly record struct TypeReference(Type Target, string Where);
 /// <c>nameof</c>, which becomes a string; a <c>using</c> directive or a doc
 /// comment; and the signature behind a <c>calli</c> instruction, which C#
 /// emits only for function pointers. The source scan in
-/// <see cref="DependencyDirectionTests"/> covers the first four as far as
-/// they name a namespace.
+/// <see cref="DependencyDirectionTests"/> sees the first four where the
+/// namespace they come from is written in full.
 /// </para>
 /// </remarks>
 // LEARN: Reflection works much as in Java: a Type is a Class<?>. GetFields,

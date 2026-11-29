@@ -34,6 +34,13 @@ dotnet_diagnostic.IDE0011.severity = warning
 dotnet_style_require_accessibility_modifiers = for_non_interface_members
 dotnet_diagnostic.IDE0040.severity = warning
 
+# In the API project a namespace matches its folder (ChessAscent.Api.Web.Games
+# for Web/Games): the dependency test in the API tests tells a folder by its
+# namespace.
+[backend/src/ChessAscent.Api/**.cs]
+dotnet_style_namespace_match_folder = true
+dotnet_diagnostic.IDE0130.severity = warning
+
 [*.md]
 trim_trailing_whitespace = false
 
