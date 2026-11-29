@@ -52,11 +52,12 @@ using ChessAscent.Api.Web.Security;
 //
 // Two differences from Java. A namespace is not tied to a directory as a
 // package is; this project names each namespace after its folder
-// (ChessAscent.Api.Web.Games for Web/Games), and the build enforces it
-// (IDE0130, turned on in .editorconfig). And the four folders are one
-// project, so one assembly, not four Maven modules: the compiler accepts a
-// reference in any direction, and `internal` (visible anywhere in the
-// assembly, wider than package-private) spans all of them.
+// (ChessAscent.Api.Web.Games for Web/Games), and the build refuses a
+// namespace declared out of step with its folder (IDE0130, turned on in
+// .editorconfig). And the four folders are one project, so one assembly,
+// not four Maven modules: the compiler accepts a reference in any
+// direction, and `internal` (visible anywhere in the assembly, wider than
+// package-private) spans all of them.
 // So a test checks the direction instead, as ArchUnit would in a Java
 // project: DependencyDirectionTests, in the API tests, fails when a type
 // uses one in a folder it must not depend on, or a source file names such a

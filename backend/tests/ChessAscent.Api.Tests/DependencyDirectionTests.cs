@@ -44,14 +44,15 @@ namespace ChessAscent.Api.Tests;
 //     anywhere in a file of another folder, in a using, a qualified name, a
 //     doc comment's link or a plain comment.
 // What they do not see:
-//   - a constant, an enum value, a nameof or a doc comment's link that
-//     refers to a forbidden folder's type, or to Program, without that
+//   - a constant, an enum value, a nameof, a doc comment's link, or an
+//     attribute on an event or on a generic type's or method's type
+//     parameter, that refers to a forbidden folder's type without that
 //     folder's full namespace written in the file (with a using it is seen):
-//     the compiler copies the value or the name and leaves no trace of the
-//     type, and a name written relative to ChessAscent.Api, such as
+//     the compiler leaves no trace of the type that reflection reads, and a
+//     name written relative to ChessAscent.Api, such as
 //     Infrastructure.Games.GameStore, does not match the scan;
-//   - the attributes on an event or on a generic type parameter (see
-//     TypeReferences);
+//   - a nameof or a doc comment's link to Program, which is in no namespace
+//     the scan could look for;
 //   - a reference hidden on purpose, for instance through an alias, a global
 //     using, a build file, or a file-local class in the global namespace.
 public sealed partial class DependencyDirectionTests
