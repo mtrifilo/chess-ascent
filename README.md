@@ -15,7 +15,7 @@ Release 1 is a full game against a computer opponent, run on your own machine. T
 
 The computer opponent is Maia-3, a neural network trained to play like people of a given rating. The hints come from Fairy-Stockfish, a classical chess engine, at full strength. The front end is Next.js, with Bun for installs and scripts; the back end is C# on .NET, with PostgreSQL.
 
-The steps below were followed, in order, from a fresh clone on macOS 26 on an Apple Silicon Mac, up to a game played against the real engines. On Linux, continuous integration builds the code and runs the tests and the end-to-end test on every change, but the engine set-up scripts' Linux paths were not run for this README.
+The steps below were followed, in order, from a fresh clone on macOS 26 on an Apple Silicon Mac, up to a game played against the real engines. On Linux, continuous integration builds the code and runs the fast tests and the end-to-end test on every change, and the slow rules tests on each push to `main`; neither the engine set-up scripts nor the engine contract tests run on Linux anywhere.
 
 Each block of commands below starts at the repository root.
 
@@ -91,7 +91,7 @@ Maia reads its weights from the local cache only, with the Hugging Face library 
 
 Without an engine installed the API still starts, and `/health/ready` answers 503 and names the missing kind in the log. Asking the computer for a move then fails with a reason, and asking for a hint answers 503. The API tries three times to start each engine, so after installing one, restart the API.
 
-Each kind of engine is configured under `EnginePool:Kinds:<name>` (`backend/src/ChessAscent.Api/Infrastructure/Engine/EnginePoolOptions.cs` lists every setting). An engine starts with an environment of its own, not the API's: the API's environment holds secrets such as the database connection string, and an engine is a third-party program. That keeps them from reaching the engine by accident, through a library that logs or reports its environment. It is not a sandbox: an engine runs as the API's own user, can read what that user can read, and has the network while the API runs, so a deployment that must not trust its engines runs them as another user or in a container of their own. A kind lists the names of the API's variables to copy (`CopyEnvironment`) and the variables to set to given values (`SetEnvironment`); the engine gets exactly those. With neither, its environment is empty. Maia gets three: `HF_HOME` (where its weights are), `HF_HUB_OFFLINE=1` and `OMP_NUM_THREADS=1` (one thread). Fairy-Stockfish gets none: it reads no environment variable. Give an engine program as a full path: a bare name is looked up with the API's own `PATH`, not the engine's.
+Each kind of engine is configured under `EnginePool:Kinds:<name>` (`backend/src/ChessAscent.Api/Infrastructure/Engine/EnginePoolOptions.cs` lists every setting). An engine starts with an environment of its own, not the API's: the API's environment holds secrets such as the database connection string, and an engine is a third-party program. That keeps them from reaching the engine by accident, through a library that logs or reports its environment. It is not a sandbox: an engine runs as the API's own user, can read what that user can read, and has the network while the API runs. A kind lists the names of the API's variables to copy (`CopyEnvironment`) and the variables to set to given values (`SetEnvironment`); the engine gets exactly those. With neither, its environment is empty. Maia gets three: `HF_HOME` (where its weights are), `HF_HUB_OFFLINE=1` and `OMP_NUM_THREADS=1` (one thread). Fairy-Stockfish gets none: it reads no environment variable. Give an engine program as a full path: a bare name is looked up with the API's own `PATH`, not the engine's.
 
 ## Run the API
 
@@ -100,7 +100,7 @@ cd backend
 dotnet run --project src/ChessAscent.Api
 ```
 
-The first run restores the packages from NuGet and builds the solution. The API then applies any pending database migrations and serves on `http://localhost:5100`, in the Development environment. It needs the database at start-up: if it cannot reach it, it exits with the connection error instead of starting. Leave it running in this terminal.
+The first run restores the packages from NuGet and builds the API and the chess rules. The API then applies any pending database migrations and serves on `http://localhost:5100`, in the Development environment. It needs the database at start-up: if it cannot reach it, it exits with the connection error instead of starting. Leave it running in this terminal.
 
 From another terminal, `curl http://localhost:5100/health` answers `Healthy` whenever the API serves. `curl http://localhost:5100/health/ready` answers `Healthy` while the database is reachable and both engines have a working process, and `Unhealthy` with status 503 otherwise (the database counts as unreachable when it does not accept a connection within 3 seconds). `curl http://localhost:5100/version` returns the version and the git commit the API was built from.
 
@@ -149,11 +149,13 @@ curl -b "$jar" -H 'Content-Type: application/json' -d '{"uci":"e2e4","halfMoveNu
 
 In Development, `http://localhost:5100/scalar` is an API explorer (Scalar) for the API's endpoints, and `http://localhost:5100/openapi/v1.json` is the OpenAPI document it reads. Scalar's page and script are served by the API itself, and its telemetry, AI chat, MCP integration and developer toolbar (whose buttons would upload the document to Scalar) are turned off.
 
-The session cookie is encrypted with ASP.NET Core Data Protection keys, which by default live in `~/.aspnet/DataProtection-Keys` on the machine running the API. Deleting them signs everyone out. A deployment must keep them durable, private and shared between instances.
+The session cookie is encrypted with ASP.NET Core Data Protection keys, which by default live in `~/.aspnet/DataProtection-Keys` on the machine running the API. Deleting them signs everyone out.
 
 When you have finished, stop the web app and the API with Ctrl+C in their terminals. The database keeps running.
 
 ## Run the tests
+
+With the web app and the API stopped, carry on in the first terminal, where `DOTNET_CLI_TELEMETRY_OPTOUT` is set, back at the repository root (`cd ..`). The end-to-end test and the API type generation run `dotnet` too.
 
 The tests do not use the database you started above. The back-end tests that need one start their own PostgreSQL container, so Docker must be running; while they run, Docker publishes their containers' ports on every network interface, as Testcontainers does by default, and each test database gets a random password.
 
@@ -240,19 +242,17 @@ dotnet ef migrations has-pending-model-changes --project src/ChessAscent.Api
 
 ## Stop and clean up
 
-`docker compose down` stops the database and keeps its data; `docker compose down --volumes` deletes the data too:
-
 ```sh
 docker compose down
-docker compose down --volumes
 ```
 
-Delete `engines/` to remove both engines.
+This stops the database and keeps its data. `docker compose down --volumes` deletes the data too. Delete `engines/` to remove both engines.
 
 ## What is sent to outside services
 
 Setting up downloads from these places, and from nothing else:
 
+- `git clone`: the repository from GitHub.
 - `bun install`: the npm registry.
 - `dotnet run`, `dotnet build` and `dotnet tool restore`: NuGet, with NuGet's vulnerability data, which every restore checks the packages against.
 - `docker compose up` and the API tests: the `postgres` and `testcontainers/ryuk` images from Docker Hub.
@@ -260,9 +260,11 @@ Setting up downloads from these places, and from nothing else:
 - `scripts/setup-fairy-stockfish.sh`: the source from GitHub.
 - `bun run playwright install`: Chromium from Playwright's servers.
 
+`bun audit` sends the name and version of every package in `frontend/bun.lock` to the npm registry, to check them against its security advisories.
+
 Running, the project sends nothing about itself by default:
 
-- The `dotnet` command sends usage data to Microsoft from `dotnet build`, `dotnet test`, `dotnet run` and its other commands ([what it sends](https://learn.microsoft.com/dotnet/core/tools/telemetry)) unless `DOTNET_CLI_TELEMETRY_OPTOUT=1` is set, as in "Get the code". Only an environment variable turns it off, and no file in the repository can set it for you. CI sets it for every job.
+- The `dotnet` command sends usage data to Microsoft from `dotnet build`, `dotnet test`, `dotnet run` and its other commands ([what it sends](https://learn.microsoft.com/dotnet/core/tools/telemetry)) unless `DOTNET_CLI_TELEMETRY_OPTOUT=1` is set, as in "Get the code"; so do `bun run e2e` and `bun run api:types`, which run `dotnet`. Only an environment variable turns it off, and no file in the repository can set it for you. CI sets it for every job.
 - The test executables send no telemetry to Microsoft: `backend/Directory.Build.targets` removes the registration of the test runner's telemetry extension, which xUnit brings in, so nothing in them calls it. Its assemblies are still copied next to the tests, unused. When an IDE's test explorer runs them, the test runner still passes usage events to the IDE over their local connection, whatever is set here, and the IDE's own telemetry settings decide what becomes of them.
 - The API connects to its database and runs its two engines, all on this machine, and makes no other network requests of its own. Maia makes no network calls once installed.
 - The front end's scripts turn off Next.js telemetry (`NEXT_TELEMETRY_DISABLED=1`). Running `next` directly, without the scripts, leaves it on. `frontend/bunfig.toml` turns off Bun's crash reports. `frontend/next.config.ts` turns off Next.js's security-advisory check (`experimental.agentUpgrade`), which would otherwise send the installed Next.js version to the npm registry, and keeps agent feedback off.
