@@ -234,7 +234,7 @@ dotnet format
 dotnet ef migrations has-pending-model-changes --project src/ChessAscent.Api
 ```
 
-`dotnet ef` writes its files with a byte-order mark, which the repository's style (`.editorconfig`) does not allow, so `dotnet format --verify-no-changes` fails until `dotnet format` has removed it.
+`dotnet format` brings the generated files into the repository's style (`.editorconfig`), which `dotnet format --verify-no-changes` checks.
 
 `CLAUDE.md` holds the project's conventions and every command in more detail.
 
