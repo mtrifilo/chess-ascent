@@ -1,5 +1,6 @@
 using ChessAscent.Api.Application.Games;
 using ChessAscent.Api.Domain.Games;
+using ChessAscent.Api.Tests.Infrastructure.Games;
 using ChessAscent.Chess;
 
 namespace ChessAscent.Api.Tests.Application.Games;
@@ -16,6 +17,10 @@ namespace ChessAscent.Api.Tests.Application.Games;
 internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
 {
     public const string Create = "create";
+    public const string Load = "load";
+
+    /// <summary>The id of the account that owns <see cref="Stored"/>.</summary>
+    public const string OwnerId = "owner-1";
 
     /// <summary>The id of every game this creates.</summary>
     public static readonly Guid CreatedId = Guid.Parse("01938a4c-0000-7000-8000-000000000001");
@@ -28,6 +33,13 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
 
     /// <summary>The arguments of every call to <see cref="CreateAsync"/>, oldest first.</summary>
     public List<CreateCall> Created { get; } = [];
+
+    /// <summary>
+    /// The one game held, which belongs to <see cref="OwnerId"/>, or
+    /// <c>null</c> for none. Only a load by that owner and with its id finds
+    /// it, as a load of another account's game finds nothing.
+    /// </summary>
+    public SavedGame? Stored { get; set; }
 
     /// <summary>Records the call and returns the game as it would be saved.</summary>
     public Task<SavedGame> CreateAsync(
@@ -56,8 +68,11 @@ internal sealed class FakeSavedGames(List<string>? events = null) : ISavedGames
             MovesNumberedInOrder: true));
     }
 
-    public Task<SavedGame?> LoadAsync(string ownerId, Guid gameId, CancellationToken cancellationToken) =>
-        throw new InvalidOperationException("The game was not expected to be loaded.");
+    public Task<SavedGame?> LoadAsync(string ownerId, Guid gameId, CancellationToken cancellationToken)
+    {
+        Events.Add(Load);
+        return Task.FromResult(ownerId == OwnerId && Stored?.Id == gameId ? Stored : null);
+    }
 
     public Task<GameSummaryPage> ListAsync(
         string ownerId, GameProgress status, GameListCursor? after, int pageSize, CancellationToken cancellationToken) =>
@@ -81,3 +96,38 @@ internal sealed record CreateCall(
     string StartingFen,
     IReadOnlyList<PlayedMove> Moves,
     GameStatus StatusAfter);
+
+/// <summary>Saved games for the use cases' tests, built through the chess interface.</summary>
+internal static class SavedGames
+{
+    /// <summary>The id of every game these build.</summary>
+    public static readonly Guid GameId = Guid.Parse("01938a4c-0000-7000-8000-000000000002");
+
+    private static readonly DateTimeOffset Created = new(2026, 11, 27, 9, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// An ongoing game from the standard starting position with these moves
+    /// saved in it, numbered in order, as the store writes them.
+    /// </summary>
+    public static SavedGame Ongoing(Opponent opponent, Side playerSide, params string[] uciMoves)
+    {
+        var (moves, _) = GameData.Rules.NewGame().Play(uciMoves);
+        return new SavedGame(
+            GameId,
+            playerSide,
+            opponent,
+            GameData.StartingFen,
+            GameProgress.Ongoing,
+            Result: null,
+            EndReason: null,
+            Created,
+            Created.AddMinutes(uciMoves.Length),
+            HintCount: 1,
+            moves,
+            MovesNumberedInOrder: true);
+    }
+
+    /// <summary>A game with these moves saved in it as they are, which the chess interface has not checked.</summary>
+    public static SavedGame Unchecked(params PlayedMove[] moves) =>
+        Ongoing(Opponent.None, Side.White) with { Moves = moves };
+}

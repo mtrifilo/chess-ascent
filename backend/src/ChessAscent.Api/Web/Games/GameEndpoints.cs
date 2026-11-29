@@ -65,7 +65,7 @@ namespace ChessAscent.Api.Web.Games;
 /// </para>
 /// <para>
 /// Reading a game answers 200, 401, 404, or 500 when its saved form is
-/// broken (see SavedGameBoards.RebuildBoard), a finished game included.
+/// broken (see SavedGameBoards.TryRebuildBoard), a finished game included.
 /// </para>
 /// <para>
 /// Resigning a game takes no body and answers 200 with the game as reading
@@ -343,15 +343,14 @@ public static partial class GameEndpoints
         Guid id,
         ClaimsPrincipal principal,
         UserManager<IdentityUser> users,
-        GameStore store,
-        IChessRules rules,
-        CancellationToken cancellationToken)
-    {
-        var game = await store.LoadAsync(PlayerId(principal, users), id, cancellationToken);
-        return game is null
-            ? NotFoundProblem()
-            : TypedResults.Ok(GameMapping.ToResponse(game, game.RebuildBoard(rules)));
-    }
+        ReadGame readGame,
+        CancellationToken cancellationToken) =>
+        (await readGame.RunAsync(PlayerId(principal, users), id, cancellationToken)) switch
+        {
+            GameFound found => TypedResults.Ok(GameMapping.ToResponse(found.Game, found.Board)),
+            GameNotFound => NotFoundProblem(),
+            GameFault => ServerFaultProblem(),
+        };
 
     /// <summary>
     /// Resigns one of the signed-in player's games: it ends as a win for the

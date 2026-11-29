@@ -16,7 +16,7 @@ namespace ChessAscent.Api.Application.Games;
 /// <para>
 /// It records what it is given and does not check moves against the rules:
 /// the caller rebuilds the game from what <see cref="LoadAsync"/> returns
-/// (see <see cref="SavedGameBoards.RebuildBoard"/>), plays the moves on
+/// (see <see cref="SavedGameBoards.TryRebuildBoard"/>), plays the moves on
 /// it, and saves the moves and the status that produced.
 /// </para>
 /// <para>

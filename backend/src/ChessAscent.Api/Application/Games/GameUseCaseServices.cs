@@ -25,6 +25,7 @@ public static class GameUseCaseServices
         // which a Scoped service may take: it is the other way round that is
         // refused.
         services.AddScoped<CreateGame>();
+        services.AddScoped<ReadGame>();
 
         return services;
     }
